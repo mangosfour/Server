@@ -358,8 +358,12 @@ void Spell::EffectTransmitted(SpellEffectEntry const* effect)
             float angle_offset = max_angle * (rand_norm_f() - 0.5f);
             m_caster->GetNearPoint2D(fx, fy, dis + m_caster->GetObjectBoundingRadius(), m_caster->GetOrientation() + angle_offset);
 
+            // The probe has the bobber's x/y but the caster's height, which from a
+            // bank or a dock is above the surface. Any liquid in that column will do,
+            // above or below the probe; IsInWater would only accept it below.
             GridMapLiquidData liqData;
-            if (!m_caster->GetTerrain()->IsInWater(fx, fy, m_caster->GetPositionZ() + 1.f, &liqData))
+            if (m_caster->GetTerrain()->getLiquidStatus(fx, fy, m_caster->GetPositionZ() + 1.f,
+                    MAP_ALL_LIQUIDS, &liqData) == LIQUID_MAP_NO_WATER)
             {
                 SendCastResult(SPELL_FAILED_NOT_FISHABLE);
                 SendChannelUpdate(0);
