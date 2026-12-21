@@ -155,6 +155,16 @@ class Grid
             return i_container.template remove<SPECIFIC_OBJECT>(obj);
         }
 
+        /**
+         * @brief Stops counting an object that stays in the grid as active.
+         *
+         * @param obj
+         */
+        void RemoveActiveObject(void* obj)
+        {
+            m_activeGridObjects.erase(obj);
+        }
+
     private:
 
         TypeMapContainer<GRID_OBJECT_TYPES> i_container; /**< TODO */
