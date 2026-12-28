@@ -105,7 +105,21 @@ SpellPowerEntry const* SpellEntry::GetSpellPower() const
 #if defined(CATA)
     return SpellPowerId ? sSpellPowerStore.LookupEntry(SpellPowerId) : NULL;
 #elif defined(MISTS)
-    return sSpellPowerStore.LookupEntry(ID);
+    // the usual cost: the one that needs no stance or form, if there is one
+    // (Spell::GetPowerCostEntry finds the one that applies to a caster)
+    SpellPowerList const* costs = GetSpellPowerList(ID);
+    if (!costs)
+    {
+        return NULL;
+    }
+    for (SpellPowerList::const_iterator itr = costs->begin(); itr != costs->end(); ++itr)
+    {
+        if (!(*itr)->RequiredAura)
+        {
+            return *itr;
+        }
+    }
+    return costs->front();
 #endif
 }
 
@@ -229,14 +243,10 @@ uint32 SpellEntry::GetStackAmount() const
     return aura ? aura->CumulativeAura : 0;
 }
 
-uint32 SpellEntry::GetManaCostPercentage() const
+float SpellEntry::GetManaCostPercentage() const
 {
     SpellPowerEntry const* power = GetSpellPower();
-    // NOTE (MoP port-sweep): 'ManaPerSecond' is the 5.4.8 client name for SpellPower column 6; this
-    // accessor's byte offset is unchanged from pre-alignment. The true percentage cost is the client
-    // 'PowerCostPct' float (column 9), which this core does not model yet, so the value returned here
-    // is the per-second column, not a percentage. Semantic fix deferred to the MoP port-sweep track.
-    return power ? power->ManaPerSecond : 0;
+    return power ? power->PowerCostPct : 0.0f;
 }
 
 uint32 SpellEntry::GetProcCharges() const
@@ -266,10 +276,7 @@ uint32 SpellEntry::GetTargetAuraState() const
 uint32 SpellEntry::GetManaPerSecond() const
 {
     SpellPowerEntry const* power = GetSpellPower();
-    // NOTE (MoP port-sweep): 'PowerDisplayID' is the 5.4.8 client name for SpellPower column 7; byte
-    // offset unchanged from pre-alignment. The true per-second drain is the client 'ManaPerSecond'
-    // (column 6, consumed above by GetManaCostPercentage). Semantic fix deferred to the port-sweep track.
-    return power ? power->PowerDisplayID : 0;
+    return power ? power->ManaPerSecond : 0;
 }
 
 uint32 SpellEntry::GetRequiresSpellFocus() const

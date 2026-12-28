@@ -4503,7 +4503,7 @@ SpellAuraProcResult Unit::HandleProcTriggerSpellAuraProc(Unit* pVictim, uint32 d
         case 35095:
         {
             SpellPowerEntry const* spellPower = procSpell->GetSpellPower();
-            if (!spellPower || !procSpell || procSpell->GetPowerType()!=POWER_MANA || spellPower->ManaCost==0 && spellPower->ManaPerSecond==0 && spellPower->ManaCostPerLevel==0)
+            if (!spellPower || !procSpell || procSpell->GetPowerType()!=POWER_MANA || (spellPower->ManaCost==0 && spellPower->PowerCostPct <= 0.0f && spellPower->ManaCostPerLevel==0))
             {
                 return SPELL_AURA_PROC_FAILED;
             }

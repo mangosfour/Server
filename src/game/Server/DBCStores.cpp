@@ -223,6 +223,7 @@ DBCStorage <SpellTargetRestrictionsEntry> sSpellTargetRestrictionsStore(SpellTar
 DBCStorage <SpellTotemsEntry> sSpellTotemsStore(SpellTotemsEntryfmt);
 
 SpellEffectMap sSpellEffectMap;
+static SpellPowerMap sSpellPowerMap;
 
 DBCStorage <SpellCastTimesEntry> sSpellCastTimesStore(SpellCastTimefmt);
 DBCStorage <SpellDifficultyEntry> sSpellDifficultyStore(SpellDifficultyfmt);
@@ -961,6 +962,19 @@ void LoadDBCStores(const std::string& dataPath)
     LoadDBC(availableDbcLocales,bar,bad_dbc_files,sSpellInterruptsStore,     dbcPath,"SpellInterrupts.dbc");
     LoadDBC(availableDbcLocales,bar,bad_dbc_files,sSpellLevelsStore,         dbcPath,"SpellLevels.dbc");
     LoadDBC(availableDbcLocales,bar,bad_dbc_files,sSpellPowerStore,          dbcPath,"SpellPower.dbc");
+    for (uint32 i = 0; i < sSpellPowerStore.GetNumRows(); ++i)
+    {
+        if (SpellPowerEntry const* spellPower = sSpellPowerStore.LookupEntry(i))
+        {
+            SpellPowerList& costs = sSpellPowerMap[spellPower->SpellID];
+            SpellPowerList::iterator pos = costs.begin();
+            while (pos != costs.end() && (*pos)->DifficultyID <= spellPower->DifficultyID)
+            {
+                ++pos;
+            }
+            costs.insert(pos, spellPower);
+        }
+    }
 //    LoadDBC(availableDbcLocales,bar,bad_dbc_files,sSpellReagentsStore,       dbcPath,"SpellReagents.dbc");
     LoadDBC(availableDbcLocales,bar,bad_dbc_files,sSpellScalingStore,        dbcPath,"SpellScaling.dbc");
     LoadDBC(availableDbcLocales,bar,bad_dbc_files,sSpellShapeshiftStore,     dbcPath,"SpellShapeshift.dbc");
@@ -1353,6 +1367,12 @@ TalentSpellPos const* GetTalentSpellPos(uint32 spellId)
     }
 
     return &itr->second;
+}
+
+SpellPowerList const* GetSpellPowerList(uint32 spellId)
+{
+    SpellPowerMap::const_iterator itr = sSpellPowerMap.find(spellId);
+    return itr != sSpellPowerMap.end() ? &itr->second : NULL;
 }
 
 SpellEffectEntry const* GetSpellEffectEntry(uint32 spellId, SpellEffectIndex effect)

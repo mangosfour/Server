@@ -373,6 +373,7 @@ class  SpellAuraHolder
         uint32 m_stackAmount;                               // Aura stack amount
         int32 m_maxDuration;                                // Max aura duration
         int32 m_duration;                                   // Current time
+        bool m_takesPowerPerSecond;                         // The caster pays for the aura each second
         int32 m_timeCla;                                    // Timer for power per sec calculation
 
         AuraRemoveMode m_removeMode: 8;                     // Store info for know remove aura reason

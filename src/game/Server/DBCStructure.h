@@ -34,6 +34,7 @@
 
 #include <map>
 #include <set>
+#include <unordered_map>
 #include <vector>
 
 #include "DB2Structure.h"
@@ -2072,20 +2073,24 @@ struct SpellLevelsEntry
 // SpellPower.dbc
 struct SpellPowerEntry
 {
-    //uint32    Id;                                           // 0 - m_ID
+    uint32    ID;                                           // 0        m_ID
     uint32    SpellID;                                      // 1        5.x
-                                                            // 2        5.x
+    uint32    DifficultyID;                                 // 2        5.x
     uint32    PowerType;                                    // 3        m_powerType
     uint32    ManaCost;                                     // 4        m_manaCost
     uint32    ManaCostPerLevel;                             // 5        m_manaCostPerLevel
-    uint32    ManaPerSecond;                           // 6        m_manaCostPct  (was ManaCostPercentage)
-    uint32    PowerDisplayID;                                // 7        m_manaPerSecond  (was manaPerSecond)
-    //uint32  PowerDisplayId;                               // 8        m_powerDisplayID - id from PowerDisplay.dbc, new in 3.1
-    //uint32  unk1;                                         // 9        4.0.0
-    //unk                                                   // 10       4.3.0
-                                                            // 11       5.x
-                                                            // 12       5.x
+    uint32    ManaPerSecond;                                // 6        m_manaPerSecond
+    uint32    PowerDisplayID;                               // 7        m_powerDisplayID - id from PowerDisplay.dbc
+    //uint32  unk1;                                         // 8
+    float     PowerCostPct;                                 // 9        percent of the base mana or of the maximum of other powers
+    float     PowerCostPctPerSecond;                        // 10       the same, each second
+    uint32    RequiredAura;                                 // 11       the cost applies only with this aura (stance, form)
+    float     HealthCostPct;                                // 12       percent of the maximum health
 };
+
+/// All costs of a spell, lowest difficulty first
+typedef std::vector<SpellPowerEntry const*> SpellPowerList;
+typedef std::unordered_map<uint32, SpellPowerList> SpellPowerMap;
 
 // SpellScaling.dbc
 struct SpellScalingEntry
@@ -2263,7 +2268,7 @@ struct SpellEntry
     uint32 GetDispel() const;
     uint32 GetMaxAffectedTargets() const;
     uint32 GetStackAmount() const;
-    uint32 GetManaCostPercentage() const;
+    float GetManaCostPercentage() const;
     uint32 GetProcCharges() const;
     uint32 GetProcChance() const;
     uint32 GetMaxLevel() const;

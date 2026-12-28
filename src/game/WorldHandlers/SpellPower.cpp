@@ -164,7 +164,7 @@ void Spell::TakePower()
     bool hit = true;
     if (m_caster->GetTypeId() == TYPEID_PLAYER)
     {
-        if (m_spellInfo->GetPowerType() == POWER_RAGE || m_spellInfo->GetPowerType() == POWER_ENERGY || m_spellInfo->GetPowerType() == POWER_HOLY_POWER)
+        if (m_powerType == POWER_RAGE || m_powerType == POWER_ENERGY || m_powerType == POWER_HOLY_POWER)
         {
             ObjectGuid targetGuid = m_targets.getUnitTargetGuid();
             if (!targetGuid.IsEmpty())
@@ -189,7 +189,7 @@ void Spell::TakePower()
     }
 
     // health as power used
-    if (m_spellInfo->GetPowerType() == POWER_HEALTH)
+    if (m_powerType == POWER_HEALTH)
     {
         // Log first, deduct second. SendSpellNonMeleeDamageLog samples the
         // target's CURRENT health to compute overkill, so removing the health
@@ -202,13 +202,13 @@ void Spell::TakePower()
         return;
     }
 
-    if (m_spellInfo->GetPowerType() >= MAX_POWERS)
+    if (m_powerType >= MAX_POWERS)
     {
-        sLog.outError("Spell::TakePower: Unknown power type '%d'", m_spellInfo->GetPowerType());
+        sLog.outError("Spell::TakePower: Unknown power type '%d'", m_powerType);
         return;
     }
 
-    Powers powerType = Powers(m_spellInfo->GetPowerType());
+    Powers powerType = Powers(m_powerType);
 
     if (powerType == POWER_HOLY_POWER)
     {
