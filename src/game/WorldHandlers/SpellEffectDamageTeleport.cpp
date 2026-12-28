@@ -171,6 +171,19 @@ void Spell::EffectEnvironmentalDMG(SpellEffectEntry const* effect)
 }
 
 /**
+ * @brief Damages the target for a share of its maximum health.
+ */
+void Spell::EffectDamageFromMaxHealthPct(SpellEffectEntry const* /*effect*/)
+{
+    if (!unitTarget || !unitTarget->IsAlive() || damage <= 0)
+    {
+        return;
+    }
+
+    m_damage += uint32(uint64(unitTarget->GetMaxHealth()) * uint32(damage) / 100);
+}
+
+/**
  * @brief Computes school-damage special cases and accumulates resulting damage.
  *
  * @param effect The damage effect index.

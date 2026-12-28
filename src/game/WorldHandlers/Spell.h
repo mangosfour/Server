@@ -718,6 +718,7 @@ class Spell
         void EffectDistract(SpellEffectEntry const* effect);
         void EffectPull(SpellEffectEntry const* effect);
         void EffectSchoolDMG(SpellEffectEntry const* effect);
+        void EffectDamageFromMaxHealthPct(SpellEffectEntry const* effect);
         void EffectEnvironmentalDMG(SpellEffectEntry const* effect);
         void EffectInstaKill(SpellEffectEntry const* effect);
         void EffectDummy(SpellEffectEntry const* effect);
