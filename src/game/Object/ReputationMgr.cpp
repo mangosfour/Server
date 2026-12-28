@@ -308,6 +308,45 @@ void ReputationMgr::Initialize()
 }
 
 /**
+ * @brief Rebuilds the faction list after the player's race has changed.
+ *
+ * Which factions are visible, friendly or at war follows from the race, so
+ * those start over; the reputation that the player earned stays.
+ */
+void ReputationMgr::ResetForNewRace()
+{
+    FactionStateList const oldFactions = m_factions;
+
+    Initialize();
+
+    for (FactionStateList::const_iterator itr = oldFactions.begin();
+         itr != oldFactions.end(); ++itr)
+    {
+        FactionEntry const* factionEntry =
+            sFactionStore.LookupEntry(itr->second.ID);
+        if (!factionEntry || !itr->second.Standing)
+        {
+            continue;
+        }
+
+        FactionState* faction = &m_factions[itr->first];
+        faction->Standing = itr->second.Standing;
+
+        int32 baseRep = GetBaseReputation(factionEntry);
+        UpdateRankCounters(ReputationToRank(baseRep),
+                           ReputationToRank(baseRep + faction->Standing));
+
+        SetVisible(faction);
+        if (GetRank(factionEntry) <= REP_HOSTILE)
+        {
+            SetAtWar(faction, true);
+        }
+    }
+
+    SendInitialReputations();
+}
+
+/**
  * @brief Sets reputation for a faction and applies spillover if configured.
  *
  * @param factionEntry The faction entry to modify.

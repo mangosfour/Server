@@ -997,6 +997,7 @@ enum OpcodesList
     SMSG_ECHO_PARTY_SQUELCH                      = 0x0814,    // 4.3.4 15595 (unverified; no client leaf)
     CMSG_SET_TITLE_SUFFIX                        = 0x13F8, // not in 5.4.8 (legacy)
     CMSG_SPELLCLICK                              = 0x067A, // 5.4.8 18414 (Wow.exe binary)
+    CMSG_NEUTRAL_PLAYER_SELECT_FACTION           = 0x0027, // 5.4.8 18414 (name and body reference-consensus)
     SMSG_LOOT_LIST                               = 0x1C3F,    // 5.4.8 18414 (Wow.exe leaf; name reference-consensus)
     SMSG_VOICESESSION_FULL                       = 0x6225,    // 4.3.4 15595 (unverified; no client leaf; unframable >0x1FFF)
     CMSG_GUILD_PERMISSIONS                       = 0x145A, // 5.4.8 18414 (Wow.exe binary)
