@@ -3251,7 +3251,7 @@ enum UnitMods
     UNIT_MOD_STAT_INTELLECT,
     UNIT_MOD_STAT_SPIRIT,
     UNIT_MOD_HEALTH,
-    UNIT_MOD_MANA,                                          // UNIT_MOD_MANA..UNIT_MOD_ALTERNATIVE must be in existing order, it's accessed by index values of Powers enum.
+    UNIT_MOD_MANA,                                          // UNIT_MOD_MANA..UNIT_MOD_ARCANE_CHARGES must be in existing order, it's accessed by index values of Powers enum.
     UNIT_MOD_RAGE,
     UNIT_MOD_FOCUS,
     UNIT_MOD_ENERGY,
@@ -3262,7 +3262,12 @@ enum UnitMods
     UNIT_MOD_ECLIPSE,
     UNIT_MOD_HOLY_POWER,
     UNIT_MOD_ALTERNATIVE,
+    UNIT_MOD_DARK_FORCE,
     UNIT_MOD_CHI,
+    UNIT_MOD_SHADOW_ORBS,
+    UNIT_MOD_BURNING_EMBERS,
+    UNIT_MOD_DEMONIC_FURY,
+    UNIT_MOD_ARCANE_CHARGES,
     UNIT_MOD_ARMOR,                                         // UNIT_MOD_ARMOR..UNIT_MOD_RESISTANCE_ARCANE must be in existing order, it's accessed by index values of SpellSchools enum.
     UNIT_MOD_RESISTANCE_HOLY,
     UNIT_MOD_RESISTANCE_FIRE,
@@ -3282,8 +3287,11 @@ enum UnitMods
     UNIT_MOD_RESISTANCE_START = UNIT_MOD_ARMOR,
     UNIT_MOD_RESISTANCE_END = UNIT_MOD_RESISTANCE_ARCANE + 1,
     UNIT_MOD_POWER_START = UNIT_MOD_MANA,
-    UNIT_MOD_POWER_END = UNIT_MOD_CHI + 1
+    UNIT_MOD_POWER_END = UNIT_MOD_ARCANE_CHARGES + 1
 };
+
+static_assert(int(UNIT_MOD_POWER_END) - int(UNIT_MOD_POWER_START) == int(MAX_POWERS),
+              "UnitMods needs one entry for each of the Powers");
 
 enum BaseModGroup
 {
@@ -4181,6 +4189,7 @@ enum PowerDefaults
     POWER_RUNIC_POWER_DEFAULT       = 1000,
     POWER_HOLY_POWER_DEFAULT        = 3,
     POWER_SOUL_SHARDS_DEFAULT       = 3,
+    POWER_CHI_DEFAULT               = 4,
 };
 
 struct SpellProcEventEntry;                                 // used only privately
