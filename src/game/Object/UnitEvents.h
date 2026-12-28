@@ -159,9 +159,8 @@ class ThreatRefStatusChangeEvent : public UnitBaseEvent
         ThreatRefStatusChangeEvent(uint32 pType, HostileReference* pHostileReference, float pValue) : UnitBaseEvent(pType)
         {
             iHostileReference = pHostileReference;
+            // iFValue is in a union: setting the others would overwrite it
             iFValue = pValue;
-            iIValue = 0;
-            iBValue = false;
             iThreatManager = nullptr;
         }
 
@@ -175,8 +174,7 @@ class ThreatRefStatusChangeEvent : public UnitBaseEvent
         ThreatRefStatusChangeEvent(uint32 pType, HostileReference* pHostileReference, bool pValue) : UnitBaseEvent(pType)
         {
             iHostileReference = pHostileReference;
-            iFValue = 0.0f;
-            iIValue = 0;
+            // iBValue is in a union: the others share its memory
             iBValue = pValue;
             iThreatManager = nullptr;
         }
