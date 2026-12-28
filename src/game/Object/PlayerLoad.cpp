@@ -418,6 +418,11 @@ void Player::_LoadAuras(QueryResult* result, uint32 timediff)
     {
         CastSpell(this, SPELL_ID_PASSIVE_BATTLE_STANCE, true);
     }
+    // Monks likewise in the Stance of the Fierce Tiger, which their attacks require
+    else if (getClass() == CLASS_MONK && !HasAuraType(SPELL_AURA_MOD_SHAPESHIFT))
+    {
+        CastSpell(this, SPELL_ID_STANCE_OF_THE_FIERCE_TIGER, true);
+    }
 }
 
 // Player::_LoadGlyphs moved to GlyphMgr::Load (2026-05-12); thin delegating wrapper lives inline in Player.h.
