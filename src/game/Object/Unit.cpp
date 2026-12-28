@@ -4396,43 +4396,51 @@ int32 Unit::CalculateSpellDamage(Unit const* target, SpellEntry const* spellProt
     float comboDamage = 0.0f;
 
     SpellScalingEntry const* scalingEntry = spellProto->GetSpellScaling();
+    SpellEffectScalingEntry const* effectScaling = GetSpellEffectScaling(spellEffect->ID);
     GtSpellScalingEntry const* gtScalingEntry = NULL;
-    //if (scalingEntry && scalingEntry->IsScalableEffect(effect_index))
-    //{
-    //    if (target && IsAuraApplyEffect(spellProto, effect_index) && IsPositiveEffect(spellProto, effect_index))
-    //    {
-    //        level = target->getLevel();
-    //    }
 
-    //    uint32 gtSpellScalingId = level - 1;
-    //    if (scalingEntry->playerClass == -1)
-    //    {
-    //        gtSpellScalingId += (MAX_CLASSES - 1) * GT_MAX_LEVEL;
-    //    }
-    //    else
-    //    {
-    //        gtSpellScalingId += (scalingEntry->playerClass - 1) * GT_MAX_LEVEL;
-    //    }
+    // a value given by the caller is final and does not grow with the level
+    bool customValue = effBasePoints && *effBasePoints != spellEffect->EffectBasePoints;
+    if (scalingEntry && scalingEntry->ScalingClass && effectScaling && !customValue)
+    {
+        if (target && IsAuraApplyEffect(spellProto, effect_index) && IsPositiveEffect(spellProto, effect_index))
+        {
+            level = target->getLevel();
+        }
 
-    //    gtScalingEntry = sGtSpellScalingStore.LookupEntry(gtSpellScalingId);
-    //}
+        // one column for each class, then the general ones: -1 is the first of them
+        int32 scalingColumn = scalingEntry->ScalingClass > 0
+                              ? scalingEntry->ScalingClass - 1
+                              : MAX_CLASSES - 2 - scalingEntry->ScalingClass;
+        uint32 scalingLevel = std::min<uint32>(level, GT_MAX_LEVEL);
+        if (scalingEntry->MaxLevel)
+        {
+            scalingLevel = std::min(scalingLevel, scalingEntry->MaxLevel);
+        }
+
+        gtScalingEntry = sGtSpellScalingStore.LookupEntry(scalingColumn * GT_MAX_LEVEL + scalingLevel - 1);
+    }
 
     if (gtScalingEntry)
     {
         float Scale = gtScalingEntry->Data;
-        if (uint32(scalingEntry->CastTimeMax) > 0 && uint32(scalingEntry->CastTimeMaxLevel) > level)
+        if (scalingEntry->CastTimeMax > 0 && scalingEntry->CastTimeMaxLevel > int32(level))
         {
-            Scale *= float(scalingEntry->CastTimeMin + float(level - 1) * (scalingEntry->CastTimeMax - scalingEntry->CastTimeMin) / (scalingEntry->CastTimeMaxLevel - 1)) / float(scalingEntry->CastTimeMax);
+            Scale *= (scalingEntry->CastTimeMin + float(level - 1) * (scalingEntry->CastTimeMax - scalingEntry->CastTimeMin) / (scalingEntry->CastTimeMaxLevel - 1)) / scalingEntry->CastTimeMax;
         }
-        //if (uint32(scalingEntry->coefLevelBase) > level)
-        //{
-        //    Scale *= (1.0f - scalingEntry->coefBase) * (level - 1) / (scalingEntry->coefLevelBase - 1) + scalingEntry->coefBase;
-        //}
+        if (scalingEntry->CoefLevelBase > int32(level))
+        {
+            Scale *= (1.0f - scalingEntry->CoefBase) * (level - 1) / (scalingEntry->CoefLevelBase - 1) + scalingEntry->CoefBase;
+        }
 
-        //basePoints = int32(scalingEntry->coeff1[effect_index] * Scale);
-        //int32 randomPoints = int32(scalingEntry->coeff1[effect_index] * Scale * scalingEntry->coeff2[effect_index]);
-        //basePoints += irand(-randomPoints, randomPoints) / 2;
-        //comboDamage = uint32(scalingEntry->coeff3[effect_index] * Scale);
+        float scaledValue = effectScaling->Multiplier * Scale;
+        float spread = std::fabs(scaledValue * effectScaling->RandomPointsMultiplier) / 2;
+        if (spread > 0.0f)
+        {
+            scaledValue += frand(-spread, spread);
+        }
+        basePoints = int32(std::floor(scaledValue + 0.5f));
+        comboDamage = effectScaling->OtherMultiplier * Scale;
     }
     else
     {
@@ -4448,7 +4456,7 @@ int32 Unit::CalculateSpellDamage(Unit const* target, SpellEntry const* spellProt
         level = std::max(level, spellLevel) - spellLevel;
 
         float basePointsPerLevel = spellEffect->EffectRealPointsPerLevel;
-        basePoints = effBasePoints ? *effBasePoints - 1 : spellEffect->EffectBasePoints;
+        basePoints = (effBasePoints ? *effBasePoints : spellEffect->EffectBasePoints) - 1;
         basePoints += int32(level * basePointsPerLevel);
         int32 randomPoints = int32(spellEffect->EffectDieSides);
         comboDamage = spellEffect->EffectPointsPerResource;

@@ -139,7 +139,8 @@ const char SpellCategoriesEntryfmt[]="dxxiiiiiix";                  // 5.4.8
 const char SpellClassOptionsEntryfmt[]="dxiiiix";
 const char SpellCooldownsEntryfmt[]="dxxiii";                       // 5.4.8
 //                                1        10        20        30
-const char SpellEffectEntryfmt[]="diifiiixfiiiiiifiifiiiiixiiiix";  // 5.4.8
+const char SpellEffectEntryfmt[]="niifiiiffiiiiiifiifiiiiixiiiix";  // 5.4.8
+const char SpellEffectScalingEntryfmt[]="dfffxi";                   // 5.4.8
 const char SpellEquippedItemsEntryfmt[]="dxxiii";                   // 5.4.8
 const char SpellInterruptsEntryfmt[]="dxxixixi";                    // 5.4.8
 const char SpellLevelsEntryfmt[]="dxxiii";                          // 5.4.8

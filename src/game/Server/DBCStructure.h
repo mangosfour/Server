@@ -1992,14 +1992,14 @@ struct SpellCooldownsEntry
 // SpellEffect.dbc
 struct SpellEffectEntry
 {
-    //uint32    Id;                                         // 0        m_ID
+    uint32    ID;                                           // 0        m_ID
     uint32    DifficultyID;                                   // 1        m_difficulty  (was Difficulty)
     uint32    Effect;                                       // 2        m_effect
     float     EffectAmplitude;                          // 3        m_effectAmplitude  (was EffectMultipleValue)
     uint32    EffectAura;                          // 4        m_effectAura  (was EffectApplyAuraName)
     uint32    EffectAuraPeriod;                              // 5        m_effectAuraPeriod  (was EffectAmplitude)
     int32     EffectBasePoints;                             // 6        m_effectBasePoints (don't must be used in spell/auras explicitly, must be used cached Spell::m_currentBasePoints)
-    //float   unk_320_4;                                    // 7        3.2.0
+    float     EffectBonusCoefficient;                       // 7        share of the spell power
     float     EffectChainAmplitude;                       // 8        m_effectChainAmplitude  (was EffectDamageMultiplier)
     uint32    EffectChainTargets;                            // 9        m_effectChainTargets  (was EffectChainTarget)
     int32     EffectDieSides;                               // 10       m_effectDieSides
@@ -2033,6 +2033,17 @@ struct SpellEffectEntry
 
         return EffectRadiusMaxIndex;
     }
+};
+
+// SpellEffectScaling.dbc
+struct SpellEffectScalingEntry
+{
+    //uint32    ID;                                         // 0        m_ID
+    float     Multiplier;                                   // 1        times the value of gtSpellScaling.dbc
+    float     RandomPointsMultiplier;                       // 2        spread, as a share of the value
+    float     OtherMultiplier;                              // 3        for each combo point
+    //float   UnkMultiplier;                                // 4        mostly 1
+    uint32    SpellEffectID;                                // 5        SpellEffect.dbc
 };
 
 // SpellEquippedItems.dbc
@@ -2105,8 +2116,6 @@ struct SpellScalingEntry
     uint32    MaxLevel;                                     // 7  registry: uint, was float coeff3
     //float     coefBase;                                    // 14       some coefficient, mostly 1.0f
     int32     ItemLevel;                                // 15       some level  (was coefLevelBase)
-
-//    bool IsScalableEffect(SpellEffectIndex i) const { return CoefBase[i] != 0.0f; };
 };
 
 // SpellShapeshift.dbc
