@@ -846,7 +846,10 @@ void WorldSession::HandleSelfResOpcode(WorldPacket& /*recv_data*/)
 void WorldSession::HandleSpellClick(WorldPacket& recv_data)
 {
     ObjectGuid guid;
-    recv_data >> guid;
+    recv_data.ReadGuidMask<7, 4, 0, 3, 6, 5>(guid);
+    bool const tryAutoDismount = recv_data.ReadBit();
+    recv_data.ReadGuidMask<1, 2>(guid);
+    recv_data.ReadGuidBytes<6, 1, 5, 4, 7, 2, 3, 0>(guid);
 
     // client prevent click and set different icon at combat state; however combat state is allowed for dungeons
     if (_player->IsInCombat() && !_player->GetMap()->IsDungeon())
@@ -858,6 +861,16 @@ void WorldSession::HandleSpellClick(WorldPacket& recv_data)
     if (!unit || unit->IsInCombat())                        // client prevent click and set different icon at combat state
     {
         return;
+    }
+
+    if (!unit->IsWithinDistInMap(_player, INTERACTION_DISTANCE))
+    {
+        return;
+    }
+
+    if (tryAutoDismount && _player->IsMounted())
+    {
+        _player->RemoveSpellsCausingAura(SPELL_AURA_MOUNTED);
     }
 
     SpellClickInfoMapBounds clickPair = sObjectMgr.GetSpellClickInfoMapBounds(unit->GetEntry());
