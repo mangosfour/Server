@@ -2021,8 +2021,79 @@ namespace MopWorldEntryPackets
     }
 }
 
+namespace MopTalentPackets
+{
+    struct TalentGroup
+    {
+        uint16 glyphs[MAX_GLYPH_SLOT_INDEX] = {};
+        std::vector<uint16> talents;                        ///< Talent.dbc
+        uint32 specialization = 0;                          ///< ChrSpecialization.dbc
+    };
+
+    struct TalentUpdate
+    {
+        uint8 activeGroup = 0;
+        std::vector<TalentGroup> groups;
+    };
+
+    // Client reader sub_746353
+    inline void BuildTalentUpdate(WorldPacket& out, TalentUpdate const& update)
+    {
+        out << uint8(update.activeGroup);
+        out.WriteBits(update.groups.size(), 19);
+        for (TalentGroup const& group : update.groups)
+        {
+            out.WriteBits(group.talents.size(), 23);
+        }
+        out.FlushBits();
+        for (TalentGroup const& group : update.groups)
+        {
+            for (uint16 glyph : group.glyphs)
+            {
+                out << uint16(glyph);
+            }
+            for (uint16 talent : group.talents)
+            {
+                out << uint16(talent);
+            }
+            out << uint32(group.specialization);
+        }
+    }
+
+    // Client writer sub_698158
+    inline bool ReadLearnTalents(WorldPacket& in, std::vector<uint16>& talents)
+    {
+        talents.clear();
+        if (in.size() - in.rpos() < 3)
+        {
+            return false;
+        }
+
+        uint32 const count = in.ReadBits(23);
+        in.ResetBitReader();
+        if (in.size() - in.rpos() != count * sizeof(uint16))
+        {
+            return false;
+        }
+
+        talents.resize(count);
+        for (uint16& talent : talents)
+        {
+            in >> talent;
+        }
+        return true;
+    }
+}
+
 namespace MopRespecPackets
 {
+    /// What a respec takes back: byte of CMSG_CONFIRM_RESPEC_WIPE and SMSG_RESPEC_WIPE_CONFIRM
+    enum RespecType
+    {
+        RESPEC_TALENTS        = 0,
+        RESPEC_SPECIALIZATION = 1
+    };
+
     struct ConfirmRespecWipe
     {
         uint8 discriminator = 0;
@@ -2259,7 +2330,6 @@ struct PlayerSpell
 struct PlayerTalent
 {
     TalentEntry const* talentEntry;
-    uint32 currentRank;
     PlayerSpellState state;
 };
 
@@ -4471,7 +4541,7 @@ class Player : public Unit
         void SetBindPoint(ObjectGuid guid);
 
         // Send a talent wipe confirmation message
-        void SendTalentWipeConfirm(ObjectGuid guid);
+        void SendTalentWipeConfirm(ObjectGuid guid, uint8 respecType = 0);
 
         // Reward rage to the player
         void RewardRage(uint32 damage, uint32 weaponSpeedHitFactor, bool attacker);
@@ -4659,7 +4729,7 @@ class Player : public Unit
         bool addSpell(uint32 spell_id, bool active, bool learning, bool dependent, bool disabled);
 
         // Learn a spell
-        void learnSpell(uint32 spell_id, bool dependent);
+        void learnSpell(uint32 spell_id, bool dependent, bool suppressMessage = false);
 
         // Remove a spell from the player
         void removeSpell(uint32 spell_id, bool disabled = false, bool learn_low_rank = true, bool sendUpdate = true);
@@ -4687,18 +4757,19 @@ class Player : public Unit
 
         // Update the player's free talent points
         void UpdateFreeTalentPoints(bool resetIfNeed = true);
-        uint32 GetPrimaryTalentTree(uint8 spec) const { return m_talentsPrimaryTree[spec]; }
-        void SetPrimaryTalentTree(uint8 spec, uint32 tree) { m_talentsPrimaryTree[spec] = tree; }
+        // Specialization of a talent group (ChrSpecialization.dbc), 0 if none is chosen
+        uint32 GetSpecialization(uint8 spec) const { return m_specializations[spec]; }
+        void SetSpecialization(uint8 spec, uint32 specialization);
+        bool ChooseSpecialization(uint32 index);
+        void learnSpecializationSpells(bool suppressMessage = false);
         bool resetTalents(bool no_cost = false, bool all_specs = false);
+        bool resetSpecialization(bool no_cost = false);
         uint32 resetTalentsCost() const;
         void InitTalentForLevel();
-        void BuildPlayerTalentsInfoData(WorldPacket* data);
-        void BuildPetTalentsInfoData(WorldPacket* data);
         void SendTalentsInfoData(bool pet);
-        bool LearnTalent(uint32 talentId, uint32 talentRank);
-        void LearnPetTalent(ObjectGuid petGuid, uint32 talentId, uint32 talentRank);
+        bool LearnTalent(uint32 talentId, uint32 talentRank = 0);
 
-        uint32 CalculateTalentsPoints() const;
+        uint32 GetMaxTalentTiers() const;
 
         // Dual Spec
         uint8 GetActiveSpec() { return m_activeSpec; }
@@ -4743,7 +4814,7 @@ class Player : public Unit
         SpellCooldowns const& GetSpellCooldownMap() const { return m_spellCooldownMgr.GetSpellCooldownMap(); }
 
         PlayerTalent const* GetKnownTalentById(int32 talentId) const;
-        SpellEntry const* GetKnownTalentRankById(int32 talentId) const;
+        TalentEntry const* GetOwnTalentBySpell(uint32 spellId) const;
 
         void AddSpellMod(Aura* aura, bool apply);
         template <class T> T ApplySpellMod(uint32 spellId, SpellModOp op, T& basevalue, Spell const* spell = NULL);
@@ -5108,6 +5179,7 @@ class Player : public Unit
         void ApplyHealthRegenBonus(int32 amount, bool apply);
         void UpdateManaRegen();
         void UpdateMasteryAuras();
+        int32 GetMasteryEffectAmount(SpellEntry const* spellEntry, SpellEffectIndex effIndex) const;
         void UpdateArmorSpecializations();
         bool FitArmorSpecializationRules(SpellEntry const * spellProto) const;
 
@@ -6358,6 +6430,8 @@ class Player : public Unit
         void _SaveBGData();
         void _SaveGlyphs() { m_glyphMgr.Save(); }
         void _SaveTalents();
+        bool _PayForRespec(bool no_cost);
+        void _RemoveSpecializationSpells();
         void _SaveStats();
 
         // Set create bits for the update mask
@@ -6432,7 +6506,7 @@ class Player : public Unit
         PlayerMails m_mail;
         PlayerSpellMap m_spells;
         PlayerTalentMap m_talents[MAX_TALENT_SPEC_COUNT];
-        uint32 m_talentsPrimaryTree[MAX_TALENT_SPEC_COUNT];
+        uint32 m_specializations[MAX_TALENT_SPEC_COUNT];
         SpellCooldownMgr m_spellCooldownMgr;
         uint32 m_lastPotionId;                              // last used health/mana potion in combat, that block next potion use
         uint32 m_GuildIdInvited; // Guild ID invited
@@ -6514,8 +6588,6 @@ class Player : public Unit
         uint32 m_freeTalentPoints;
         uint32 m_resetTalentsCost;
         time_t m_resetTalentsTime;
-        uint32 m_usedTalentCount;
-        uint32 m_questRewardTalentCount;
 
         // Social
         PlayerSocial* m_social; // Player social data

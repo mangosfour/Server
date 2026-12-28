@@ -652,7 +652,7 @@ void ObjectMgr::LoadQuests()
                                 qinfo->GetQuestId(), qinfo->RewSpell, qinfo->RewSpell);
                 qinfo->RewSpell = 0;                        // no spell reward will display for this quest
             }
-            else if (GetTalentSpellCost(qinfo->RewSpell))
+            else if (GetTalentBySpell(qinfo->RewSpell))
             {
                 sLog.outErrorDb("Quest %u has `RewSpell` = %u but spell %u is talent, quest will not have a spell reward.",
                                 qinfo->GetQuestId(), qinfo->RewSpell, qinfo->RewSpell);
@@ -676,7 +676,7 @@ void ObjectMgr::LoadQuests()
                                 qinfo->GetQuestId(), qinfo->RewSpellCast, qinfo->RewSpellCast);
                 qinfo->RewSpellCast = 0;                    // no spell will be casted on player
             }
-            else if (GetTalentSpellCost(qinfo->RewSpellCast))
+            else if (GetTalentBySpell(qinfo->RewSpellCast))
             {
                 sLog.outErrorDb("Quest %u has `RewSpell` = %u but spell %u is talent, quest will not have a spell reward.",
                                 qinfo->GetQuestId(), qinfo->RewSpellCast, qinfo->RewSpellCast);

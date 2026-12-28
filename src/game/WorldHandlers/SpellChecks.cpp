@@ -1034,6 +1034,15 @@ SpellCastResult Spell::CheckCast(bool strict)
 
                 break;
             }
+            case SPELL_EFFECT_REMOVE_TALENT:
+            {
+                if (m_caster->GetTypeId() != TYPEID_PLAYER || !((Player*)m_caster)->GetKnownTalentById(m_glyphIndex))
+                {
+                    return SPELL_FAILED_ERROR;
+                }
+
+                break;
+            }
             case SPELL_EFFECT_LEARN_SPELL:
             {
                 if (spellEffect->EffectImplicitTargetA != TARGET_PET)

@@ -84,19 +84,9 @@ SimpleFactionsList const* GetFactionTeamList(uint32 faction);
 char const* GetPetName(uint32 petfamily, uint32 dbclang);
 
 /**
- * Returns the talent point cost of the specified talent spell.
+ * Returns the talent that teaches the specified spell, or NULL.
  */
-uint32 GetTalentSpellCost(uint32 spellId);
-
-/**
- * Returns the talent point cost for the specified talent spell position.
- */
-uint32 GetTalentSpellCost(TalentSpellPos const* pos);
-
-/**
- * Returns the talent spell position metadata for the specified spell id.
- */
-TalentSpellPos const* GetTalentSpellPos(uint32 spellId);
+TalentEntry const* GetTalentBySpell(uint32 spellId);
 SpellEffectEntry const* GetSpellEffectEntry(uint32 spellId, SpellEffectIndex effect);
 /// All costs of a spell, or NULL if it has none
 SpellPowerList const* GetSpellPowerList(uint32 spellId);
@@ -246,10 +236,8 @@ inline Difficulty GetPrevDifficulty(Difficulty diff, bool isRaid)
     }
 }
 
-uint32 const* /*[3]*/ GetTalentTabPages(uint32 cls);
-std::vector<uint32> const* GetTalentTreeMasterySpells(uint32 talentTree);
-std::vector<uint32> const* GetTalentTreePrimarySpells(uint32 talentTree);
-uint32 GetTalentTreeRolesMask(uint32 talentTree);
+ChrSpecializationEntry const* GetClassSpecialization(uint32 cls, uint32 index);
+SpecializationSpellList const* GetSpecializationSpells(uint32 specialization);
 
 /**
  * Checks whether a point lies inside the specified area trigger zone.
@@ -345,7 +333,6 @@ extern MapDifficultyMap                          sMapDifficultyMap;
 extern DBCStorage <MovieEntry>                   sMovieStore;
 extern DBCStorage <MountCapabilityEntry>         sMountCapabilityStore;
 extern DBCStorage <MountTypeEntry>               sMountTypeStore;
-extern DBCStorage <NumTalentsAtLevelEntry>       sNumTalentsAtLevelStore;
 extern DBCStorage <OverrideSpellDataEntry>       sOverrideSpellDataStore;
 extern DBCStorage <QuestFactionRewardEntry>      sQuestFactionRewardStore;
 extern DBCStorage <QuestV2Entry>                 sQuestV2Store;
@@ -395,7 +382,7 @@ extern DBCStorage <SpellTotemsEntry>             sSpellTotemsStore;
 //extern DBCStorage <StableSlotPricesEntry>        sStableSlotPricesStore;
 extern DBCStorage <SummonPropertiesEntry>        sSummonPropertiesStore;
 extern DBCStorage <TalentEntry>                  sTalentStore;
-extern DBCStorage <TalentTabEntry>               sTalentTabStore;
+extern DBCStorage <ChrSpecializationEntry>       sChrSpecializationStore;
 extern DBCStorage <TaxiNodesEntry>               sTaxiNodesStore;
 extern DBCStorage <TaxiPathEntry>                sTaxiPathStore;
 extern TaxiMask                                  sTaxiNodesMask;

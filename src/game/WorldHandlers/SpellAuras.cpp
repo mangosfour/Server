@@ -229,7 +229,7 @@ pAuraHandler AuraHandler[TOTAL_AURAS] =
     &Aura::HandleAuraModBaseResistancePCT,                  //142 SPELL_AURA_MOD_BASE_RESISTANCE_PCT
     &Aura::HandleAuraModResistanceExclusive,                //143 SPELL_AURA_MOD_RESISTANCE_EXCLUSIVE
     &Aura::HandleAuraSafeFall,                              //144 SPELL_AURA_SAFE_FALL                  implemented in WorldSession::HandleMovementOpcodes
-    &Aura::HandleAuraModPetTalentsPoints,                   //145 SPELL_AURA_MOD_PET_TALENT_POINTS
+    &Aura::HandleNULL,                                      //145 SPELL_AURA_MOD_PET_TALENT_POINTS      pets have no talents in 5.x
     &Aura::HandleNoImmediateEffect,                         //146 SPELL_AURA_ALLOW_TAME_PET_TYPE        implemented in Player::CanTameExoticPets
     &Aura::HandleModMechanicImmunityMask,                   //147 SPELL_AURA_MECHANIC_IMMUNITY_MASK     implemented in Unit::IsImmuneToSpell and Unit::IsImmuneToSpellEffect (check part)
     &Aura::HandleAuraRetainComboPoints,                     //148 SPELL_AURA_RETAIN_COMBO_POINTS
@@ -4401,6 +4401,10 @@ void SpellAuraHolder::_AddSpellAuraHolder()
         if (m_spellProto->GetDispel() == DISPEL_ENRAGE)
         {
             m_target->ModifyAuraState(AURA_STATE_ENRAGE, true);
+            if (m_target->GetTypeId() == TYPEID_PLAYER)
+            {
+                ((Player*)m_target)->UpdateMasteryAuras();  // Unshackled Fury
+            }
         }
 
         // Bleeding aura state
@@ -4480,6 +4484,10 @@ void SpellAuraHolder::_RemoveSpellAuraHolder()
         if (m_spellProto->GetDispel() == DISPEL_ENRAGE)
         {
             m_target->ModifyAuraState(AURA_STATE_ENRAGE, false);
+            if (m_target->GetTypeId() == TYPEID_PLAYER)
+            {
+                ((Player*)m_target)->UpdateMasteryAuras();  // Unshackled Fury
+            }
         }
 
         // Bleeding aura state

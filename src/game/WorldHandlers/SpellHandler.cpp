@@ -459,7 +459,8 @@ void WorldSession::HandleCastSpellOpcode(WorldPacket& recvPacket)
     {
         // not have spell in spellbook or spell passive and not casted by client
 
-        if ((!((Player*)mover)->HasActiveSpell(spellId) && !triggeredByAura) || IsPassiveSpell(spellInfo))
+        // the talent window casts Remove Talent without it being in the spellbook
+        if ((!((Player*)mover)->HasActiveSpell(spellId) && !triggeredByAura && !IsSpellHaveEffect(spellInfo, SPELL_EFFECT_REMOVE_TALENT)) || IsPassiveSpell(spellInfo))
         {
             sLog.outError("World: %s casts spell %u which he shouldn't have", mover->GetGuidStr().c_str(), spellId);
             // cheater? kick? ban?

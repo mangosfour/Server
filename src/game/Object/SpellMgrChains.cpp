@@ -124,45 +124,6 @@ void SpellMgr::LoadSpellChains()
     mSpellChains.clear();                                   // need for reload case
     mSpellChainsNext.clear();                               // need for reload case
 
-    // load known data for talents
-    for (unsigned int i = 0; i < sTalentStore.GetNumRows(); ++i)
-    {
-        TalentEntry const* talentInfo = sTalentStore.LookupEntry(i);
-        if (!talentInfo)
-        {
-            continue;
-        }
-
-        // not add ranks for 1 ranks talents (if exist non ranks spells then it will included in table data)
-        if (!talentInfo->RankID[1])
-        {
-            continue;
-        }
-
-        for (int j = 0; j < MAX_TALENT_RANK; ++j)
-        {
-            uint32 spell_id = talentInfo->RankID[j];
-            if (!spell_id)
-            {
-                continue;
-            }
-
-            if (!sSpellStore.LookupEntry(spell_id))
-            {
-                // sLog.outErrorDb("Talent %u not exist as spell",spell_id);
-                continue;
-            }
-
-            SpellChainNode node;
-            node.prev  = (j > 0) ? talentInfo->RankID[j - 1] : 0;
-            node.first = talentInfo->RankID[0];
-            node.rank  = j + 1;
-            node.req   = 0;
-
-            mSpellChains[spell_id] = node;
-        }
-    }
-
     // load known data from spell abilities
     {
         // we can calculate ranks only after full data generation
@@ -354,41 +315,6 @@ void SpellMgr::LoadSpellChains()
             sLog.outErrorDb("Spell %u (prev: %u, first: %u, rank: %d, req: %u) listed in `spell_chain` has not existing required spell.",
                             spell_id, node.prev, node.first, node.rank, node.req);
             continue;
-        }
-
-        // talents not required data in spell chain for work, but must be checked if present for integrity
-        if (TalentSpellPos const* pos = GetTalentSpellPos(spell_id))
-        {
-            if (node.rank != pos->rank + 1)
-            {
-                sLog.outErrorDb("Talent %u (prev: %u, first: %u, rank: %d, req: %u) listed in `spell_chain` has wrong rank.",
-                                spell_id, node.prev, node.first, node.rank, node.req);
-                continue;
-            }
-
-            if (TalentEntry const* talentEntry = sTalentStore.LookupEntry(pos->talent_id))
-            {
-                if (node.first != talentEntry->RankID[0])
-                {
-                    sLog.outErrorDb("Talent %u (prev: %u, first: %u, rank: %d, req: %u) listed in `spell_chain` has wrong first rank spell.",
-                                    spell_id, node.prev, node.first, node.rank, node.req);
-                    continue;
-                }
-
-                if (node.rank > 1 && node.prev != talentEntry->RankID[node.rank - 1 - 1])
-                {
-                    sLog.outErrorDb("Talent %u (prev: %u, first: %u, rank: %d, req: %u) listed in `spell_chain` has wrong prev rank spell.",
-                                    spell_id, node.prev, node.first, node.rank, node.req);
-                    continue;
-                }
-
-                /*if (node.req!=talentEntry->DependsOnSpell)
-                {
-                    sLog.outErrorDb("Talent %u (prev: %u, first: %u, rank: %d, req: %u) listed in `spell_chain` has wrong required spell.",
-                        spell_id,node.prev,node.first,node.rank,node.req);
-                    continue;
-                }*/
-            }
         }
 
         // removed ranks often still listed as forward in skill abilities but not listed as spell in it
@@ -613,7 +539,7 @@ void SpellMgr::LoadSpellLearnSpells()
             continue;
         }
 
-        if (GetTalentSpellCost(node.spell))
+        if (GetTalentBySpell(node.spell))
         {
             sLog.outErrorDb("Spell %u listed in `spell_learn_spell` attempt learning talent spell %u, skipped", spell_id, node.spell);
             continue;
@@ -660,7 +586,7 @@ void SpellMgr::LoadSpellLearnSpells()
                 // talent or passive spells or skill-step spells auto-casted and not need dependent learning,
                 // pet teaching spells don't must be dependent learning (casted)
                 // other required explicit dependent learning
-                dbc_node.autoLearned = spellEffect->EffectImplicitTargetA==TARGET_PET || GetTalentSpellCost(spell) > 0 || IsPassiveSpell(entry) || IsSpellHaveEffect(entry,SPELL_EFFECT_SKILL_STEP);
+                dbc_node.autoLearned = spellEffect->EffectImplicitTargetA==TARGET_PET || GetTalentBySpell(spell) || IsPassiveSpell(entry) || IsSpellHaveEffect(entry,SPELL_EFFECT_SKILL_STEP);
 
                 SpellLearnSpellMapBounds db_node_bounds = GetSpellLearnSpellMapBounds(spell);
 

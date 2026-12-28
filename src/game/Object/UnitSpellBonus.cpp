@@ -104,15 +104,6 @@ int32 Unit::SpellBonusWithCoeffs(SpellEntry const* spellProto, int32 total, int3
         // apply ap bonus at done part calculation only (it flat total mod so common with taken)
         if (donePart && ap_bonus > 0.0f)
         {
-            // Impurity
-            if (GetTypeId() == TYPEID_PLAYER && spellProto->GetSpellFamilyName() == SPELLFAMILY_DEATHKNIGHT)
-            {
-                if (SpellEntry const* spell = ((Player*)this)->GetKnownTalentRankById(2005))
-                {
-                    ap_bonus += ((spell->CalculateSimpleValue(EFFECT_INDEX_0) * ap_bonus) / 100.0f);
-                }
-            }
-
             total += int32(ap_bonus * (GetTotalAttackPowerValue(IsSpellRequiresRangedAP(spellProto) ? RANGED_ATTACK : BASE_ATTACK) + ap_benefit));
         }
     }
@@ -351,56 +342,6 @@ uint32 Unit::SpellDamageBonusDone(Unit* pVictim, SpellEntry const* spellProto, u
                 if (GetSpellSchoolMask(spellProto) & (*itr)->GetModifier()->m_miscvalue)
                 {
                     DoneTotalMod *= (100.0f + (*itr)->GetModifier()->m_amount * powerPct) / 100.0f;
-                }
-            }
-        }
-    }
-
-    // Mastery: Unshackled Fury (Fury Warrior 76856) — applies to non-
-    // melee-class warrior damage spells (rare; most warrior abilities
-    // go through MeleeDamageBonusDone instead). Same direct-aura-read
-    // pattern as the melee-path version. See MeleeDamageBonusDone for
-    // the canonical implementation comment.
-    if (GetPowerType() == POWER_RAGE)
-    {
-        if (SpellAuraHolder* ufHolder = GetSpellAuraHolder(76856))
-        {
-            if (Aura* uf = ufHolder->GetAuraByEffectIndex(EFFECT_INDEX_0))
-            {
-                if (uf->GetModifier()->m_amount > 0)
-                {
-                    uint32 maxPower = GetMaxPower(POWER_RAGE);
-                    float powerPct = maxPower ? std::min(float(GetPower(POWER_RAGE)) / maxPower, 1.0f) : 0.0f;
-                    DoneTotalMod *= (100.0f + uf->GetModifier()->m_amount * powerPct) / 100.0f;
-                }
-            }
-        }
-    }
-
-    // Mastery: Frostburn (Frost Mage 76613) — increases damage dealt to
-    // frozen targets by mastery%. Cata mechanic: the bonus only applies
-    // when the victim is in AURA_STATE_FROZEN (Frostbite / Freeze /
-    // Frost Nova / Deep Freeze / Ice Lance vs. frozen / etc.). The
-    // aura's m_miscvalue + family flags filter the affected spells
-    // (Frostbolt, Ice Lance, Frostfire Bolt — Mage family). Mirrors
-    // TC-Preservation at tc-preservation/src/server/game/Entities/Unit/
-    // Unit.cpp:6569-6573. Guard against the DBC placeholder (negative)
-    // bleeding through when SPELL_AURA_MASTERY isn't applied yet (e.g.
-    // mid-spec-swap, talent reset). UpdateMasteryAuras only overrides
-    // m_amount to the positive mastery-scaled value once the caster has
-    // the SPELL_AURA_MASTERY aura active; before that, the negative
-    // placeholder would apply as a damage REDUCTION on frozen targets.
-    if (pVictim)
-    {
-        if (SpellAuraHolder* frostburnHolder = GetSpellAuraHolder(76613))
-        {
-            if (Aura* frostburn = frostburnHolder->GetAuraByEffectIndex(EFFECT_INDEX_0))
-            {
-                if (frostburn->GetModifier()->m_amount > 0 &&
-                    pVictim->HasAuraState(AURA_STATE_FROZEN) &&
-                    frostburn->isAffectedOnSpell(spellProto))
-                {
-                    DoneTotalMod *= (100.0f + frostburn->GetModifier()->m_amount) / 100.0f;
                 }
             }
         }
@@ -1750,32 +1691,6 @@ uint32 Unit::MeleeDamageBonusDone(Unit* pVictim, uint32 pdamage, WeaponAttackTyp
 
     // ..done pct (by creature type mask)
     DonePercent *= GetTotalAuraMultiplierByMiscMask(SPELL_AURA_MOD_DAMAGE_DONE_VERSUS, creatureTypeMask);
-
-    // Mastery: Unshackled Fury (Fury Warrior 76856) — applies to all
-    // damage dealt scaled by current rage%. Warrior abilities like
-    // Bloodthirst / Raging Blow are SPELL_DAMAGE_CLASS_MELEE and route
-    // through MeleeDamageBonusDone (not SpellDamageBonusDone). Read the
-    // 76856 aura holder directly instead of by aura type because
-    // mangosthree's DBC routes Unshackled Fury through a different aura
-    // type than Mana Adept's 356 (SPELL_AURA_MOD_DAMAGE_DONE_FROM_PCT_POWER);
-    // observed in-game with a temporary diagnostic on 2026-05-17.
-    // m_amount > 0 guard avoids the DBC placeholder bleeding through
-    // when SPELL_AURA_MASTERY isn't yet active on the caster.
-    if (GetPowerType() == POWER_RAGE)
-    {
-        if (SpellAuraHolder* ufHolder = GetSpellAuraHolder(76856))
-        {
-            if (Aura* uf = ufHolder->GetAuraByEffectIndex(EFFECT_INDEX_0))
-            {
-                if (uf->GetModifier()->m_amount > 0)
-                {
-                    uint32 maxPower = GetMaxPower(POWER_RAGE);
-                    float powerPct = maxPower ? std::min(float(GetPower(POWER_RAGE)) / maxPower, 1.0f) : 0.0f;
-                    DonePercent *= (100.0f + uf->GetModifier()->m_amount * powerPct) / 100.0f;
-                }
-            }
-        }
-    }
 
     // special dummys/class scripts and other effects
     // =============================================

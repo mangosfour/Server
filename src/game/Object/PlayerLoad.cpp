@@ -929,11 +929,6 @@ void Player::_LoadQuestStatus(QueryResult* result)
                             SetTitle(titleEntry);
                         }
                     }
-
-                    if (pQuest->GetBonusTalents())
-                    {
-                        m_questRewardTalentCount += pQuest->GetBonusTalents();
-                    }
                 }
 
                 DEBUG_LOG("Quest status is {%u} for quest {%u} for player (GUID: %u)", questStatusData.m_status, quest_id, GetGUIDLow());
@@ -1073,11 +1068,11 @@ void Player::_LoadSpells(QueryResult* result)
             uint32 spell_id = fields[0].GetUInt32();
 
             // skip talents & drop unneeded data
-            if (GetTalentSpellPos(spell_id))
+            if (GetOwnTalentBySpell(spell_id))
             {
                 sLog.outError("Player::_LoadSpells: %s has talent spell %u in character_spell, removing it.",
                               GetGuidStr().c_str(), spell_id);
-                CharacterDatabase.PExecute("DELETE FROM `character_spell` WHERE `spell` = '%u'", spell_id);
+                CharacterDatabase.PExecute("DELETE FROM `character_spell` WHERE `guid` = '%u' AND `spell` = '%u'", GetGUIDLow(), spell_id);
                 continue;
             }
 
@@ -1108,35 +1103,17 @@ void Player::_LoadTalents(QueryResult* result)
                 continue;
             }
 
-            TalentTabEntry const* talentTabInfo = sTalentTabStore.LookupEntry(talentInfo->TalentTab);
-
-            if (!talentTabInfo)
-            {
-                sLog.outError("Player::_LoadTalents:Player (GUID: %u) has invalid talentTabInfo: %u for talentID: %u , this talent will be deleted from character_talent", GetGUIDLow(), talentInfo->TalentTab, talentInfo->TalentID);
-                CharacterDatabase.PExecute("DELETE FROM `character_talent` WHERE `talent_id` = '%u'", talent_id);
-                continue;
-            }
-
             // prevent load talent for different class (cheating)
-            if ((getClassMask() & talentTabInfo->ClassMask) == 0)
+            if (talentInfo->ClassID != getClass())
             {
-                sLog.outError("Player::_LoadTalents:Player (GUID: %u) has talent with ClassMask: %u , but Player's ClassMask is: %u , talentID: %u , this talent will be deleted from character_talent", GetGUIDLow(), talentTabInfo->ClassMask, getClassMask() , talentInfo->TalentID);
-                CharacterDatabase.PExecute("DELETE FROM `character_talent` WHERE `guid` = '%u' AND `talent_id` = '%u'", GetGUIDLow(), talent_id);
-                continue;
-            }
-
-            uint32 currentRank = fields[1].GetUInt32();
-
-            if (currentRank > MAX_TALENT_RANK || talentInfo->RankID[currentRank] == 0)
-            {
-                sLog.outError("Player::_LoadTalents:Player (GUID: %u) has invalid talent rank: %u , talentID: %u , this talent will be deleted from character_talent", GetGUIDLow(), currentRank, talentInfo->TalentID);
+                sLog.outError("Player::_LoadTalents:Player (GUID: %u) of class %u has talentID: %u of class %u, this talent will be deleted from character_talent", GetGUIDLow(), getClass(), talent_id, talentInfo->ClassID);
                 CharacterDatabase.PExecute("DELETE FROM `character_talent` WHERE `guid` = '%u' AND `talent_id` = '%u'", GetGUIDLow(), talent_id);
                 continue;
             }
 
             uint32 spec = fields[2].GetUInt32();
 
-            if (spec > MAX_TALENT_SPEC_COUNT)
+            if (spec >= MAX_TALENT_SPEC_COUNT)
             {
                 sLog.outError("Player::_LoadTalents:Player (GUID: %u) has invalid talent spec: %u, spec will be deleted from character_talent", GetGUIDLow(), spec);
                 CharacterDatabase.PExecute("DELETE FROM `character_talent` WHERE `spec` = '%u' ", spec);
@@ -1152,12 +1129,11 @@ void Player::_LoadTalents(QueryResult* result)
 
             if (m_activeSpec == spec)
             {
-                addSpell(talentInfo->RankID[currentRank], true, false, false, false);
+                addSpell(talentInfo->SpellID, true, false, false, false);
             }
             else
             {
                 PlayerTalent talent;
-                talent.currentRank = currentRank;
                 talent.talentEntry = talentInfo;
                 talent.state       = PLAYERSPELL_UNCHANGED;
                 m_talents[spec][talentInfo->TalentID] = talent;

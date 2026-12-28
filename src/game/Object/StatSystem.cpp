@@ -863,28 +863,21 @@ void Player::UpdateMasteryAuras()
     float masteryValue = GetTotalAuraModifier(SPELL_AURA_MASTERY) + GetRatingBonusValue(CR_MASTERY);
     SetFloatValue(PLAYER_MASTERY, masteryValue);
 
-    std::vector<uint32> const* masterySpells = GetTalentTreeMasterySpells(m_talentsPrimaryTree[m_activeSpec]);
-    if (!masterySpells)
+    ChrSpecializationEntry const* specialization = sChrSpecializationStore.LookupEntry(m_specializations[m_activeSpec]);
+    if (!specialization)
     {
         return;
     }
 
-    for (uint32 i = 0; i < masterySpells->size(); ++i)
+    for (uint32 i = 0; i < MAX_MASTERY_SPELLS; ++i)
     {
-        SpellAuraHolder* holder = GetSpellAuraHolder(masterySpells->at(i));
+        SpellAuraHolder* holder = GetSpellAuraHolder(specialization->MasterySpellID[i]);
         if (!holder)
         {
             continue;
         }
 
         SpellEntry const* spellEntry = holder->GetSpellProto();
-
-        // calculate mastery scaling coef
-        int32 masteryCoef = GetMasteryCoefficient(spellEntry);
-        if (!masteryCoef)
-        {
-            continue;
-        }
 
         // update aura modifiers
         for (uint32 j = 0; j < MAX_EFFECT_INDEX; ++j)
@@ -895,16 +888,34 @@ void Player::UpdateMasteryAuras()
                 continue;
             }
 
-            if (spellEntry->CalculateSimpleValue(SpellEffectIndex(j)))
+            if (!GetMasteryCoefficient(spellEntry, SpellEffectIndex(j)))
             {
                 continue;
             }
 
             aura->ApplyModifier(false, false);
-            aura->GetModifier()->m_amount = int32(masteryValue * masteryCoef / 100.0f);
+            aura->GetModifier()->m_amount = GetMasteryEffectAmount(spellEntry, SpellEffectIndex(j));
             aura->ApplyModifier(true, false);
         }
     }
+}
+
+/**
+ * @brief Gets what an effect of a mastery spell is worth with the player's mastery.
+ *
+ * @param spellEntry The mastery spell.
+ * @param effIndex An effect that depends on mastery (see GetMasteryCoefficient).
+ * @return The amount of the effect.
+ */
+int32 Player::GetMasteryEffectAmount(SpellEntry const* spellEntry, SpellEffectIndex effIndex) const
+{
+    // Unshackled Fury counts only while Enraged
+    if (spellEntry->ID == 76856 && !HasAuraState(AURA_STATE_ENRAGE))
+    {
+        return 0;
+    }
+
+    return spellEntry->CalculateSimpleValue(effIndex) + int32(GetFloatValue(PLAYER_MASTERY) * GetMasteryCoefficient(spellEntry, effIndex));
 }
 
 /**

@@ -89,7 +89,7 @@ bool ChatHandler::HandleUnLearnCommand(char* args)
         SendSysMessage(LANG_FORGET_SPELL);
     }
 
-    if (GetTalentSpellCost(spell_id))
+    if (GetTalentBySpell(spell_id))
     {
         target->SendTalentsInfoData(false);
     }
@@ -791,94 +791,6 @@ bool ChatHandler::HandleLearnAllMyClassCommand(char* /*args*/)
     return true;
 }
 
-bool ChatHandler::HandleLearnAllMyPetTalentsCommand(char* /*args*/)
-{
-    Player* player = m_session->GetPlayer();
-
-    Pet* pet = player->GetPet();
-    if (!pet)
-    {
-        SendSysMessage(LANG_NO_PET_FOUND);
-        SetSentErrorMessage(true);
-        return false;
-    }
-
-    CreatureInfo const* ci = pet->GetCreatureInfo();
-    if (!ci)
-    {
-        SendSysMessage(LANG_WRONG_PET_TYPE);
-        SetSentErrorMessage(true);
-        return false;
-    }
-
-    CreatureFamilyEntry const* pet_family = sCreatureFamilyStore.LookupEntry(ci->Family);
-    if (!pet_family)
-    {
-        SendSysMessage(LANG_WRONG_PET_TYPE);
-        SetSentErrorMessage(true);
-        return false;
-    }
-
-    if (pet_family->PetTalentType < 0)                      // not hunter pet
-    {
-        SendSysMessage(LANG_WRONG_PET_TYPE);
-        SetSentErrorMessage(true);
-        return false;
-    }
-
-    for (uint32 i = 0; i < sTalentStore.GetNumRows(); ++i)
-    {
-        TalentEntry const* talentInfo = sTalentStore.LookupEntry(i);
-        if (!talentInfo)
-        {
-            continue;
-        }
-
-        TalentTabEntry const* talentTabInfo = sTalentTabStore.LookupEntry(talentInfo->TalentTab);
-        if (!talentTabInfo)
-        {
-            continue;
-        }
-
-        // prevent learn talent for different family (cheating)
-        if (((1 << pet_family->PetTalentType) & talentTabInfo->petTalentMask) == 0)
-        {
-            continue;
-        }
-
-        // search highest talent rank
-        uint32 spellid = 0;
-
-        for (int rank = MAX_TALENT_RANK - 1; rank >= 0; --rank)
-        {
-            if (talentInfo->RankID[rank] != 0)
-            {
-                spellid = talentInfo->RankID[rank];
-                break;
-            }
-        }
-
-        if (!spellid)                                       // ??? none spells in talent
-        {
-            continue;
-        }
-
-        SpellEntry const* spellInfo = sSpellStore.LookupEntry(spellid);
-        if (!spellInfo || !SpellMgr::IsSpellValid(spellInfo, player, false))
-        {
-            continue;
-        }
-
-        // learn highest rank of talent and learn all non-talent spell ranks (recursive by tree)
-        pet->learnSpellHighRank(spellid);
-    }
-
-    player->SendTalentsInfoData(true);
-
-    SendSysMessage(LANG_COMMAND_LEARN_PET_TALENTS);
-    return true;
-}
-
 /**
  * @brief Handler for HandleLearnAllMySpellsCommand command.
  *
@@ -929,7 +841,7 @@ bool ChatHandler::HandleLearnAllMySpellsCommand(char* /*args*/)
 
         // skip spells with first rank learned as talent (and all talents then also)
         uint32 first_rank = sSpellMgr.GetFirstSpellInChain(spellInfo->ID);
-        if (GetTalentSpellCost(first_rank) > 0)
+        if (GetTalentBySpell(first_rank))
         {
             continue;
         }
@@ -956,52 +868,22 @@ bool ChatHandler::HandleLearnAllMySpellsCommand(char* /*args*/)
 bool ChatHandler::HandleLearnAllMyTalentsCommand(char* /*args*/)
 {
     Player* player = m_session->GetPlayer();
-    uint32 classMask = player->getClassMask();
 
     for (uint32 i = 0; i < sTalentStore.GetNumRows(); ++i)
     {
         TalentEntry const* talentInfo = sTalentStore.LookupEntry(i);
-        if (!talentInfo)
+        if (!talentInfo || talentInfo->ClassID != player->getClass())
         {
             continue;
         }
 
-        TalentTabEntry const* talentTabInfo = sTalentTabStore.LookupEntry(talentInfo->TalentTab);
-        if (!talentTabInfo)
-        {
-            continue;
-        }
-
-        if ((classMask & talentTabInfo->ClassMask) == 0)
-        {
-            continue;
-        }
-
-        // search highest talent rank
-        uint32 spellid = 0;
-
-        for (int rank = MAX_TALENT_RANK - 1; rank >= 0; --rank)
-        {
-            if (talentInfo->RankID[rank] != 0)
-            {
-                spellid = talentInfo->RankID[rank];
-                break;
-            }
-        }
-
-        if (!spellid)                                       // ??? none spells in talent
-        {
-            continue;
-        }
-
-        SpellEntry const* spellInfo = sSpellStore.LookupEntry(spellid);
+        SpellEntry const* spellInfo = sSpellStore.LookupEntry(talentInfo->SpellID);
         if (!spellInfo || !SpellMgr::IsSpellValid(spellInfo, player, false))
         {
             continue;
         }
 
-        // learn highest rank of talent and learn all non-talent spell ranks (recursive by tree)
-        player->learnSpellHighRank(spellid);
+        player->learnSpell(talentInfo->SpellID, false);
     }
 
     player->SendTalentsInfoData(false);
@@ -1114,7 +996,7 @@ bool ChatHandler::HandleLearnCommand(char* args)
     }
 
     uint32 first_spell = sSpellMgr.GetFirstSpellInChain(spell);
-    if (GetTalentSpellCost(first_spell))
+    if (GetTalentBySpell(first_spell))
     {
         targetPlayer->SendTalentsInfoData(false);
     }

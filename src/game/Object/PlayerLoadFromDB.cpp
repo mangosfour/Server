@@ -492,22 +492,14 @@ bool Player::LoadFromDB(ObjectGuid guid, SqlQueryHolder* holder)
     m_specsCount = fields[52].GetUInt8();
     m_activeSpec = fields[53].GetUInt8();
 
-    Tokens talentTrees = StrSplit(fields[26].GetString(), " ");
-    for (uint8 i = 0; i < MAX_TALENT_SPEC_COUNT; ++i)
+    Tokens specializations = StrSplit(fields[26].GetString(), " ");
+    for (uint8 i = 0; i < MAX_TALENT_SPEC_COUNT && i < specializations.size(); ++i)
     {
-        if (i >= talentTrees.size())
+        // anything else is a talent tree of a client before 5.x
+        ChrSpecializationEntry const* specialization = sChrSpecializationStore.LookupEntry(atol(specializations[i].c_str()));
+        if (specialization && specialization->ClassID == getClass())
         {
-            break;
-        }
-
-        uint32 talentTree = atol(talentTrees[i].c_str());
-        if (!talentTree || sTalentTabStore.LookupEntry(talentTree))
-        {
-            m_talentsPrimaryTree[i] = talentTree;
-        }
-        else if (i == m_activeSpec)
-        {
-            SetAtLoginFlag(AT_LOGIN_RESET_TALENTS); // invalid tree, reset talents
+            m_specializations[i] = specialization->ID;
         }
     }
 
@@ -560,6 +552,7 @@ bool Player::LoadFromDB(ObjectGuid guid, SqlQueryHolder* holder)
     // after spell and quest load
     InitTalentForLevel();
     learnDefaultSpells();
+    learnSpecializationSpells();
 
     // must be before inventory (some items required reputation check)
     m_reputationMgr.LoadFromDB(holder->GetResult(PLAYER_LOGIN_QUERY_LOADREPUTATION));

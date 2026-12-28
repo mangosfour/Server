@@ -47,7 +47,7 @@
  */
 Pet::Pet(PetType type) :
     Creature(CREATURE_SUBTYPE_PET),
-    m_resetTalentsCost(0), m_resetTalentsTime(0), m_usedTalentCount(0),
+    m_resetTalentsCost(0), m_resetTalentsTime(0),
     m_removed(false),  m_petType(type), m_duration(0),
     m_bonusdamage(0), m_petSlot(-1), m_auraUpdateMask(0), m_loading(false),
     m_declinedname(NULL), m_transport(NULL), m_petModeFlags(PET_MODE_DEFAULT), m_retreating(false),
@@ -141,7 +141,6 @@ void Pet::SetDeathState(DeathState s)                       // overwrite virtual
         RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_STUNNED);
         CastPetAuras(true);
     }
-    CastOwnerTalentAuras();
 }
 
 /**
@@ -603,7 +602,6 @@ void Pet::GivePetLevel(uint32 level)
 
     InitStatsForLevel(level);
     InitLevelupSpellsForLevel();
-    InitTalentForLevel();
 }
 
 /**
@@ -1192,58 +1190,6 @@ void Pet::CastPetAuras(bool current)
             CastPetAura(pa);
         }
     }
-}
-
-/**
- * @brief Applies owner talent auras that should affect the pet.
- */
-void Pet::CastOwnerTalentAuras()
-{
-    if (!GetOwner() || GetOwner()->GetTypeId() != TYPEID_PLAYER)
-    {
-        return;
-    }
-
-    Player* pOwner = static_cast<Player *>(GetOwner());
-
-    // Handle Ferocious Inspiration Talent
-    if (pOwner && pOwner->getClass() == CLASS_HUNTER)
-    {
-        // clear any existing Ferocious Inspiration auras
-        if (HasAura(75593))
-        {
-            RemoveAurasDueToSpell(75593);
-        }
-        if (HasAura(75446))
-        {
-            RemoveAurasDueToSpell(75446);
-        }
-        if (HasAura(75447))
-        {
-            RemoveAurasDueToSpell(75447);
-        }
-
-        if (IsAlive())
-        {
-            const SpellEntry* seTalent = pOwner->GetKnownTalentRankById(1800); // Ferocious Inspiration
-
-            if (seTalent)
-            {
-                switch (seTalent->ID)
-                {
-                    case 34455: // Ferocious Inspiration Rank 1
-                        CastSpell(this, 75593, true); // Ferocious Inspiration 1%
-                        break;
-                    case 34459: // Ferocious Inspiration Rank 2
-                        CastSpell(this, 75446, true); // Ferocious Inspiration 2%
-                        break;
-                    case 34460: // Ferocious Inspiration Rank 3
-                        CastSpell(this, 75447, true); // Ferocious Inspiration 3%
-                        break;
-                }
-            }
-        }
-    } // End Ferocious Inspiration Talent
 }
 
 /**

@@ -799,7 +799,6 @@ void Spell::EffectTameCreature(SpellEffectEntry const* /*effect*/)
     uint32 level = (cLevel + 5) < plLevel ? (plLevel - 5) : cLevel;
     pet->InitStatsForLevel(level);
     pet->InitLevelupSpellsForLevel();
-    pet->InitTalentForLevel();
 
     pet->SetHealthPercent(creatureTarget->GetHealthPercent());
 
@@ -931,7 +930,6 @@ void Spell::EffectSummonPet(SpellEffectEntry const* effect)
     NewSummon->InitStatsForLevel(level);
     NewSummon->InitPetCreateSpells();
     NewSummon->InitLevelupSpellsForLevel();
-    NewSummon->InitTalentForLevel();
 
     map->Add((Creature*)NewSummon);
     NewSummon->AIM_Initialize();

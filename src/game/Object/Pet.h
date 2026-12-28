@@ -423,8 +423,8 @@ class Pet : public Creature
 
         void LearnPetPassives();
         void CastPetAuras(bool current);
-        void CastOwnerTalentAuras();
         void CastPetAura(PetAura const* aura);
+        void CastOwnerTalentAuras() { }                     // no talent of 5.x puts an aura on the pet (used by Eluna)
 
         void _LoadSpellCooldowns();
         void _SaveSpellCooldowns();
@@ -480,19 +480,11 @@ class Pet : public Creature
 
         void InitPetCreateSpells();
 
-        bool resetTalents(bool no_cost = false);
         static void resetTalentsForAllPetsOf(Player* owner, Pet* online_pet = NULL);
-        uint32 resetTalentsCost() const;
-        void InitTalentForLevel();
 
-        uint8 GetMaxTalentPointsForLevel(uint32 level);
-        uint8 GetFreeTalentPoints() { return GetByteValue(UNIT_FIELD_BYTES_1, 1); }
-        void SetFreeTalentPoints(uint8 points) { SetByteValue(UNIT_FIELD_BYTES_1, 1, points); }
-        void UpdateFreeTalentPoints(bool resetIfNeed = true);
 
         uint32  m_resetTalentsCost;
         time_t  m_resetTalentsTime;
-        uint32  m_usedTalentCount;
 
         const uint64& GetAuraUpdateMask() const { return m_auraUpdateMask; }
         void SetAuraUpdateMask(uint8 slot) { m_auraUpdateMask |= (uint64(1) << slot); }

@@ -1174,12 +1174,6 @@ void Player::RewardQuest(Quest const* pQuest, uint32 reward, Object* questGiver,
         }
     }
 
-    if (pQuest->GetBonusTalents())
-    {
-        m_questRewardTalentCount += pQuest->GetBonusTalents();
-        InitTalentForLevel();
-    }
-
     // Send reward mail
     if (uint32 mail_template_id = pQuest->GetRewMailTemplateId())
     {

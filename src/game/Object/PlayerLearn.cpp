@@ -106,6 +106,10 @@ void Player::resetSpells()
     learnDefaultSpells();
     learnSkillRewardedSpells();
     learnQuestRewardedSpells();
+    learnSpecializationSpells();
+
+    // the talents are gone with their spells
+    InitTalentForLevel();
 }
 
 /**

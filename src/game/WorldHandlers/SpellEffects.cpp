@@ -255,7 +255,7 @@ pEffect SpellEffects[TOTAL_SPELL_EFFECTS] =
     &Spell::EffectUnused,                                   //178 SPELL_EFFECT_178                      unused in 4.3.4
     &Spell::EffectNULL,                                     //179 SPELL_EFFECT_179                      15 spells in 4.3.4
     &Spell::EffectUnused,                                   //180 SPELL_EFFECT_180                      unused in 4.3.4
-    &Spell::EffectUnused,                                   //181 SPELL_EFFECT_181                      unused in 4.3.4
+    &Spell::EffectRemoveTalent,                             //181 SPELL_EFFECT_REMOVE_TALENT            Tome of the Clear Mind
     &Spell::EffectNULL,                                     //182 SPELL_EFFECT_182                      3 spells 4.3.4
 };
 

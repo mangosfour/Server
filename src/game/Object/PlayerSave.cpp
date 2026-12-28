@@ -215,7 +215,7 @@ void Player::SaveToDB()
     ss.str("");
     for (int i = 0; i < MAX_TALENT_SPEC_COUNT; ++i)
     {
-        ss << m_talentsPrimaryTree[i] << " ";
+        ss << m_specializations[i] << " ";
     }
     uberInsert.addString(ss);
 
@@ -931,9 +931,8 @@ void Player::_SaveSpells()
 
     for (PlayerSpellMap::iterator itr = m_spells.begin(), next = m_spells.begin(); itr != m_spells.end();)
     {
-        uint32 talentCosts = GetTalentSpellCost(itr->first);
-
-        if (!talentCosts)
+        // talents are saved with their talent group
+        if (!GetOwnTalentBySpell(itr->first))
         {
             if (itr->second.state == PLAYERSPELL_REMOVED || itr->second.state == PLAYERSPELL_CHANGED)
             {
@@ -979,7 +978,7 @@ void Player::_SaveTalents()
             // add only changed/new talents
             if (itr->second.state == PLAYERSPELL_NEW || itr->second.state == PLAYERSPELL_CHANGED)
             {
-                stmtIns.PExecute(GetGUIDLow(), itr->first, itr->second.currentRank, i);
+                stmtIns.PExecute(GetGUIDLow(), itr->first, uint32(0), i);
             }
 
             if (itr->second.state == PLAYERSPELL_REMOVED)

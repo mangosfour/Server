@@ -1523,12 +1523,6 @@ struct MountTypeEntry
     uint32 MountCapability[MAX_MOUNT_CAPABILITIES];
 };
 
-struct NumTalentsAtLevelEntry
-{
-    //uint32 Level;                                         // 0 index
-    float Talents;                                          // 1 talent count
-};
-
 #define MAX_OVERRIDE_SPELLS     10
 
 struct OverrideSpellDataEntry
@@ -2521,46 +2515,43 @@ struct SummonPropertiesEntry
     uint32  Flags;                                          // 5        m_flags (enum SummonPropFlags)
 };
 
-#define MAX_TALENT_RANK 5
-#define MAX_PET_TALENT_RANK 3                               // use in calculations, expected <= MAX_TALENT_RANK
-#define MAX_TALENT_TABS 3
-
 struct TalentEntry
 {
     uint32    TalentID;                                     // 0        m_ID
-    uint32    TalentTab;                                    // 1        m_tabID (TalentTab.dbc)
-    uint32    Row;                                          // 2        m_tierID
-    uint32    Col;                                          // 3        m_columnIndex
-    uint32    RankID[MAX_TALENT_RANK];                      // 4-6      m_spellRank
-    uint32    DependsOn;                                    // 9        m_prereqTalent (Talent.dbc)
-                                                            // 10-11 part of prev field
-    uint32    DependsOnRank;                                // 12       m_prereqRank
-                                                            // 13-14 part of prev field
-    //uint32  needAddInSpellBook;                           // 15       m_flags also need disable higest ranks on reset talent tree
-    //uint32  unk1;                                         // 16       m_requiredSpellID
-    //uint64  allowForPet;                                  // 17       m_categoryMask its a 64 bit mask for pet 1<<m_categoryEnumID in CreatureFamily.dbc
+    //uint32  SpecializationID;                             // 1        m_specID, always 0
+    uint32    Row;                                          // 2        m_tierID (0-5)
+    uint32    Col;                                          // 3        m_columnIndex (0-2)
+    uint32    SpellID;                                      // 4        m_spellID
+    //uint32  unk5;                                         // 5-7
+    uint32    ClassID;                                      // 8        m_classID
+    //uint32  OverridesSpellID;                             // 9        spell the client shows this one in place of
+    //char*   Description;                                  // 10       m_description_lang
 };
 
-struct TalentTabEntry
+struct ChrSpecializationEntry
 {
-    uint32  TalentTabID;                                    // 0        m_ID
-    //char* name;                                           // 1        m_name_lang
-    //unit32  spellicon;                                    // 2        m_spellIconID
-    uint32  ClassMask;                                      // 3        m_classMask
-    uint32  petTalentMask;                                  // 4        m_petTalentMask
-    uint32  tabpage;                                        // 5        m_orderIndex
-    //char* internalname;                                   // 6        m_backgroundFile
-    //char* description;                                    // 7
-    uint32 rolesMask;                                       // 8        4.0.0
-    uint32 masterySpells[MAX_MASTERY_SPELLS];               // 9-10     passive mastery bonus spells
+    uint32    ID;                                           // 0        m_ID
+    //char*   BackgroundFile;                               // 1        m_backgroundFile
+    uint32    ClassID;                                      // 2        m_classID, 0 for the specializations of pets
+    uint32    MasterySpellID[MAX_MASTERY_SPELLS];           // 3-4      m_masterySpellID
+    uint32    OrderIndex;                                   // 5        m_orderIndex
+    uint32    PetTalentType;                                // 6        m_petTalentType
+    uint32    Role;                                         // 7        m_role (0 tank, 1 healer, 2 damage)
+    //uint32  SpellIconID;                                  // 8        m_spellIconID
+    //uint32  RaidBuffs;                                    // 9        m_raidBuffs
+    //uint32  Flags;                                        // 10       m_flags
+    //char*   Name;                                         // 11       m_name_lang
+    //char*   Description;                                  // 12       m_description_lang
+    //uint32  MaxBuffs;                                     // 13       m_maxBuffs
 };
 
-struct TalentTreePrimarySpellsEntry
+struct SpecializationSpellsEntry
 {
-    //uint32 Id;                                            // 0 index
-    uint32 TalentTree;                                      // 1 entry from TalentTab.dbc
-    uint32 SpellId;                                         // 2 spell id to learn
-    //uint32 Flags;                                         // 3 some kind of flags
+    //uint32  ID;                                           // 0        m_ID
+    uint32    SpecializationID;                             // 1        m_specID (ChrSpecialization.dbc)
+    uint32    SpellID;                                      // 2        m_spellID
+    //uint32  OverridesSpellID;                             // 3        spell the client shows this one in place of
+    //char*   Description;                                  // 4        m_description_lang
 };
 
 struct TaxiNodesEntry
@@ -2834,16 +2825,7 @@ typedef std::set<uint32> PetFamilySpellsSet;
 typedef std::map<uint32, PetFamilySpellsSet > PetFamilySpellsStore;
 
 // Structures not used for casting to loaded DBC data and not required then packing
-struct TalentSpellPos
-{
-    TalentSpellPos() : talent_id(0), rank(0) {}
-    TalentSpellPos(uint16 _talent_id, uint8 _rank) : talent_id(_talent_id), rank(_rank) {}
-
-    uint16 talent_id;
-    uint8  rank;
-};
-
-typedef std::map<uint32, TalentSpellPos> TalentSpellPosMap;
+typedef std::vector<SpecializationSpellsEntry const*> SpecializationSpellList;
 
 struct SpellEffect
 {

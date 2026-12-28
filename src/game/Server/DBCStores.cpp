@@ -172,7 +172,6 @@ DBCStorage <MovieEntry> sMovieStore(MovieEntryfmt);
 DBCStorage <MountCapabilityEntry> sMountCapabilityStore(MountCapabilityfmt);
 DBCStorage <MountTypeEntry> sMountTypeStore(MountTypefmt);
 
-DBCStorage <NumTalentsAtLevelEntry> sNumTalentsAtLevelStore(NumTalentsAtLevelfmt);
 
 DBCStorage <OverrideSpellDataEntry> sOverrideSpellDataStore(OverrideSpellDatafmt);
 DBCStorage <QuestFactionRewardEntry> sQuestFactionRewardStore(QuestFactionRewardfmt);
@@ -239,17 +238,12 @@ DBCStorage <SpellShapeshiftFormEntry> sSpellShapeshiftFormStore(SpellShapeshiftF
 //DBCStorage <StableSlotPricesEntry> sStableSlotPricesStore(StableSlotPricesfmt);
 DBCStorage <SummonPropertiesEntry> sSummonPropertiesStore(SummonPropertiesfmt);
 DBCStorage <TalentEntry> sTalentStore(TalentEntryfmt);
-TalentSpellPosMap sTalentSpellPosMap;
-DBCStorage <TalentTabEntry> sTalentTabStore(TalentTabEntryfmt);
-DBCStorage <TalentTreePrimarySpellsEntry> sTalentTreePrimarySpellsStore(TalentTreePrimarySpellsfmt);
-typedef std::map<uint32, std::vector<uint32> > TalentTreeSpellsMap;
-TalentTreeSpellsMap sTalentTreeMasterySpellsMap;
-TalentTreeSpellsMap sTalentTreePrimarySpellsMap;
-typedef std::map<uint32, uint32> TalentTreeRolesMap;
-TalentTreeRolesMap sTalentTreeRolesMap;
+DBCStorage <ChrSpecializationEntry> sChrSpecializationStore(ChrSpecializationfmt);
+static DBCStorage <SpecializationSpellsEntry> sSpecializationSpellsStore(SpecializationSpellsfmt);
 
-// store absolute bit position for first rank for talent inspect
-static uint32 sTalentTabPages[MAX_CLASSES][3];
+static std::unordered_map<uint32 /*spell*/, TalentEntry const*> sTalentSpellMap;
+static ChrSpecializationEntry const* sClassSpecializations[MAX_CLASSES][MAX_CLASS_SPECIALIZATIONS];
+static std::unordered_map<uint32 /*specialization*/, SpecializationSpellList> sSpecializationSpellMap;
 
 DBCStorage <TaxiNodesEntry> sTaxiNodesStore(TaxiNodesEntryfmt);
 TaxiMask sTaxiNodesMask;
@@ -768,7 +762,6 @@ void LoadDBCStores(const std::string& dataPath)
     LoadDBC(availableDbcLocales, bar, bad_dbc_files, sMovieStore,               dbcPath, "Movie.dbc");
     LoadDBC(availableDbcLocales,bar,bad_dbc_files, sMountCapabilityStore,     dbcPath,"MountCapability.dbc");
     LoadDBC(availableDbcLocales,bar,bad_dbc_files, sMountTypeStore,           dbcPath,"MountType.dbc");
-    //LoadDBC(availableDbcLocales,bar,bad_dbc_files,sNumTalentsAtLevelStore,   dbcPath,"NumTalentsAtLevel.dbc");
     LoadDBC(availableDbcLocales, bar, bad_dbc_files, sOverrideSpellDataStore,   dbcPath, "OverrideSpellData.dbc");
     LoadDBC(availableDbcLocales, bar, bad_dbc_files, sQuestFactionRewardStore,  dbcPath, "QuestFactionReward.dbc");
     LoadDBC(availableDbcLocales, bar, bad_dbc_files, sQuestV2Store,             dbcPath, "QuestV2.dbc");
@@ -1037,65 +1030,35 @@ void LoadDBCStores(const std::string& dataPath)
     LoadDBC(availableDbcLocales, bar, bad_dbc_files, sSpellShapeshiftFormStore, dbcPath, "SpellShapeshiftForm.dbc");
     //LoadDBC(availableDbcLocales,bar,bad_dbc_files,sStableSlotPricesStore,    dbcPath,"StableSlotPrices.dbc");
     LoadDBC(availableDbcLocales, bar, bad_dbc_files, sSummonPropertiesStore,    dbcPath, "SummonProperties.dbc");
-    //LoadDBC(availableDbcLocales, bar, bad_dbc_files, sTalentStore,              dbcPath, "Talent.dbc");
-
-    // create talent spells set
-    for (unsigned int i = 0; i < sTalentStore.GetNumRows(); ++i)
+    LoadDBC(availableDbcLocales, bar, bad_dbc_files, sTalentStore,              dbcPath, "Talent.dbc");
+    for (uint32 i = 0; i < sTalentStore.GetNumRows(); ++i)
     {
         TalentEntry const* talentInfo = sTalentStore.LookupEntry(i);
-        if (!talentInfo) continue;
-        for (int j = 0; j < MAX_TALENT_RANK; j++)
-            if (talentInfo->RankID[j])
-            {
-                sTalentSpellPosMap[talentInfo->RankID[j]] = TalentSpellPos(i, j);
-            }
-    }
-
-    //LoadDBC(availableDbcLocales, bar, bad_dbc_files, sTalentTabStore,           dbcPath, "TalentTab.dbc");
-
-    // prepare fast data access to bit pos of talent ranks for use at inspecting
-    {
-        // now have all max ranks (and then bit amount used for store talent ranks in inspect)
-        for (uint32 talentTabId = 1; talentTabId < sTalentTabStore.GetNumRows(); ++talentTabId)
+        if (talentInfo && sSpellStore.LookupEntry(talentInfo->SpellID))
         {
-            TalentTabEntry const* talentTabInfo = sTalentTabStore.LookupEntry(talentTabId);
-            if (!talentTabInfo)
-            {
-                continue;
-            }
-
-            for (uint32 i = 0; i < MAX_MASTERY_SPELLS; ++i)
-                if (uint32 spellid = talentTabInfo->masterySpells[i])
-                    if (sSpellStore.LookupEntry(spellid))
-                    {
-                        sTalentTreeMasterySpellsMap[talentTabId].push_back(spellid);
-                    }
-
-            // prevent memory corruption; otherwise cls will become 12 below
-            if ((talentTabInfo->ClassMask & CLASSMASK_ALL_PLAYABLE) == 0)
-            {
-                continue;
-            }
-
-            // store class talent tab pages
-            for (uint32 cls = 1; cls < MAX_CLASSES; ++cls)
-                if (talentTabInfo->ClassMask & (1 << (cls - 1)))
-                {
-                    sTalentTabPages[cls][talentTabInfo->tabpage] = talentTabId;
-                }
-
-            sTalentTreeRolesMap[talentTabId] = talentTabInfo->rolesMask;
+            sTalentSpellMap[talentInfo->SpellID] = talentInfo;
         }
     }
 
-    //LoadDBC(availableDbcLocales,bar,bad_dbc_files, sTalentTreePrimarySpellsStore, dbcPath, "TalentTreePrimarySpells.dbc");
-    for (uint32 i = 0; i < sTalentTreePrimarySpellsStore.GetNumRows(); ++i)
-        if (TalentTreePrimarySpellsEntry const* talentSpell = sTalentTreePrimarySpellsStore.LookupEntry(i))
-            if (sSpellStore.LookupEntry(talentSpell->SpellId))
-            {
-                sTalentTreePrimarySpellsMap[talentSpell->TalentTree].push_back(talentSpell->SpellId);
-            }
-    sTalentTreePrimarySpellsStore.Clear();
+    LoadDBC(availableDbcLocales, bar, bad_dbc_files, sChrSpecializationStore,   dbcPath, "ChrSpecialization.dbc");
+    for (uint32 i = 0; i < sChrSpecializationStore.GetNumRows(); ++i)
+    {
+        ChrSpecializationEntry const* entry = sChrSpecializationStore.LookupEntry(i);
+        if (entry && entry->ClassID && entry->ClassID < MAX_CLASSES && entry->OrderIndex < MAX_CLASS_SPECIALIZATIONS)
+        {
+            sClassSpecializations[entry->ClassID][entry->OrderIndex] = entry;
+        }
+    }
+
+    LoadDBC(availableDbcLocales, bar, bad_dbc_files, sSpecializationSpellsStore, dbcPath, "SpecializationSpells.dbc");
+    for (uint32 i = 0; i < sSpecializationSpellsStore.GetNumRows(); ++i)
+    {
+        SpecializationSpellsEntry const* entry = sSpecializationSpellsStore.LookupEntry(i);
+        if (entry && sSpellStore.LookupEntry(entry->SpellID))
+        {
+            sSpecializationSpellMap[entry->SpecializationID].push_back(entry);
+        }
+    }
 
     LoadDBC(availableDbcLocales, bar, bad_dbc_files, sTaxiNodesStore,           dbcPath, "TaxiNodes.dbc");
 
@@ -1365,20 +1328,15 @@ char const* GetPetName(uint32 petfamily, uint32 dbclang)
 }
 
 /**
- * @brief Finds the talent position metadata for a spell id.
+ * @brief Finds the talent that teaches a spell.
  *
- * @param spellId The talent spell id.
- * @return TalentSpellPos const* The talent position, or null if not found.
+ * @param spellId The spell id.
+ * @return TalentEntry const* The talent, or NULL if the spell is not a talent.
  */
-TalentSpellPos const* GetTalentSpellPos(uint32 spellId)
+TalentEntry const* GetTalentBySpell(uint32 spellId)
 {
-    TalentSpellPosMap::const_iterator itr = sTalentSpellPosMap.find(spellId);
-    if (itr == sTalentSpellPosMap.end())
-    {
-        return NULL;
-    }
-
-    return &itr->second;
+    std::unordered_map<uint32, TalentEntry const*>::const_iterator itr = sTalentSpellMap.find(spellId);
+    return itr != sTalentSpellMap.end() ? itr->second : NULL;
 }
 
 SpellEffectScalingEntry const* GetSpellEffectScaling(uint32 effectId)
@@ -1415,33 +1373,6 @@ void RegisterCustomSpellEffect(uint32 spellId, SpellEffectIndex index, SpellEffe
     {
         sSpellEffectMap[spellId].effects[index] = effect;
     }
-}
-
-/**
- * @brief Computes the talent point cost from a talent position.
- *
- * @param pos The talent spell position.
- * @return uint32 The talent point cost.
- */
-uint32 GetTalentSpellCost(TalentSpellPos const* pos)
-{
-    if (pos)
-    {
-        return pos->rank + 1;
-    }
-
-    return 0;
-}
-
-/**
- * @brief Computes the talent point cost for a spell id.
- *
- * @param spellId The talent spell id.
- * @return uint32 The talent point cost.
- */
-uint32 GetTalentSpellCost(uint32 spellId)
-{
-    return GetTalentSpellCost(GetTalentSpellPos(spellId));
 }
 
 /**
@@ -2499,52 +2430,32 @@ PvPDifficultyEntry const* GetBattlegroundBracketById(uint32 mapid, BattleGroundB
 }
 
 /**
- * @brief Gets the talent tab pages for a class.
+ * @brief Gets a specialization of a class by its place in the specialization window.
  *
  * @param cls The class id.
- * @return uint32 const* The three talent tab page ids for the class.
+ * @param index The place, from 0.
+ * @return ChrSpecializationEntry const* The specialization, or NULL if the class has none there.
  */
-uint32 const* GetTalentTabPages(uint32 cls)
+ChrSpecializationEntry const* GetClassSpecialization(uint32 cls, uint32 index)
 {
-    return sTalentTabPages[cls];
+    return cls < MAX_CLASSES && index < MAX_CLASS_SPECIALIZATIONS ? sClassSpecializations[cls][index] : NULL;
+}
+
+/**
+ * @brief Gets the spells that a specialization teaches.
+ *
+ * @param specialization The specialization id (ChrSpecialization.dbc).
+ * @return SpecializationSpellList const* The spells, or NULL if there are none.
+ */
+SpecializationSpellList const* GetSpecializationSpells(uint32 specialization)
+{
+    std::unordered_map<uint32, SpecializationSpellList>::const_iterator itr = sSpecializationSpellMap.find(specialization);
+    return itr != sSpecializationSpellMap.end() ? &itr->second : NULL;
 }
 
 uint32 GetPowerIndexByClass(uint32 powerType, uint32 classId)
 {
     return PowersByClass[classId][powerType];
-}
-
-std::vector<uint32> const* GetTalentTreeMasterySpells(uint32 talentTree)
-{
-    TalentTreeSpellsMap::const_iterator itr = sTalentTreeMasterySpellsMap.find(talentTree);
-    if (itr == sTalentTreeMasterySpellsMap.end())
-    {
-        return NULL;
-    }
-
-    return &itr->second;
-}
-
-std::vector<uint32> const* GetTalentTreePrimarySpells(uint32 talentTree)
-{
-    TalentTreeSpellsMap::const_iterator itr = sTalentTreePrimarySpellsMap.find(talentTree);
-    if (itr == sTalentTreePrimarySpellsMap.end())
-    {
-        return NULL;
-    }
-
-    return &itr->second;
-}
-
-uint32 GetTalentTreeRolesMask(uint32 talentTree)
-{
-    TalentTreeRolesMap::const_iterator itr = sTalentTreeRolesMap.find(talentTree);
-    if (itr == sTalentTreeRolesMap.end())
-    {
-        return 0;
-    }
-
-    return itr->second;
 }
 
 /**
