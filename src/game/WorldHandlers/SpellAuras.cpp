@@ -4121,11 +4121,22 @@ SpellAuraHolder::SpellAuraHolder(SpellEntry const* spellproto, Unit* target, Wor
     m_target(target), m_castItemGuid(castItem ? castItem->GetObjectGuid() : ObjectGuid()),
     m_auraSlot(MAX_AURAS), m_auraFlags(AFLAG_NONE), m_auraLevel(1),
     m_procCharges(0), m_stackAmount(1),
-    m_timeCla(1000), m_removeMode(AURA_REMOVE_BY_DEFAULT), m_AuraDRGroup(DIMINISHING_NONE),
+    m_takesPowerPerSecond(false), m_timeCla(1000), m_removeMode(AURA_REMOVE_BY_DEFAULT), m_AuraDRGroup(DIMINISHING_NONE),
     m_permanent(false), m_isRemovedOnShapeLost(true), m_deleted(false), m_in_use(0)
 {
     MANGOS_ASSERT(target);
     MANGOS_ASSERT(spellproto && spellproto == sSpellStore.LookupEntry(spellproto->ID) && "`info` must be pointer to sSpellStore element");
+
+    if (SpellPowerList const* costs = GetSpellPowerList(spellproto->ID))
+    {
+        for (SpellPowerList::const_iterator itr = costs->begin(); itr != costs->end(); ++itr)
+        {
+            if ((*itr)->ManaPerSecond || (*itr)->PowerCostPctPerSecond > 0.0f)
+            {
+                m_takesPowerPerSecond = true;
+            }
+        }
+    }
 
     if (!caster)
     {
@@ -5740,12 +5751,16 @@ void SpellAuraHolder::Update(uint32 diff)
             aura->UpdateAura(diff);
         }
 
-    if (m_duration > 0)
+    // auras without a duration, such as Metamorphosis, can also cost power
+    if (m_duration > 0 || (IsPermanent() && m_takesPowerPerSecond))
     {
-        m_duration -= diff;
-        if (m_duration < 0)
+        if (m_duration > 0)
         {
-            m_duration = 0;
+            m_duration -= diff;
+            if (m_duration < 0)
+            {
+                m_duration = 0;
+            }
         }
 
         m_timeCla -= diff;
@@ -5754,13 +5769,33 @@ void SpellAuraHolder::Update(uint32 diff)
         {
             if (Unit* caster = GetCaster())
             {
-                Powers powertype = Powers(GetSpellProto()->GetPowerType());
                 m_timeCla = 1*IN_MILLISECONDS;
 
-                if (SpellPowerEntry const* spellPower = GetSpellProto()->GetSpellPower())
+                // the caster pays once, also if the spell has an aura on the caster and on targets
+                SpellPowerEntry const* spellPower = NULL;
+                if (m_takesPowerPerSecond && (caster == m_target || !caster->HasAura(GetId())))
                 {
-                    if (int32 manaPerSecond = spellPower->PowerDisplayID)
+                    spellPower = Spell::GetPowerCostEntry(GetSpellProto(), caster);
+                }
+
+                if (spellPower)
+                {
+                    Powers powertype = Powers(spellPower->PowerType);
+                    int32 manaPerSecond = spellPower->ManaPerSecond;
+                    if (spellPower->PowerCostPctPerSecond > 0.0f)
                     {
+                        manaPerSecond += Spell::CalculatePowerPct(caster, powertype, spellPower->PowerCostPctPerSecond);
+                    }
+
+                    if (manaPerSecond)
+                    {
+                        // the spell ends when the caster cannot pay any more
+                        if (powertype != POWER_HEALTH && int32(caster->GetPower(powertype)) < manaPerSecond)
+                        {
+                            m_target->RemoveAurasByCasterSpell(GetId(), GetCasterGuid());
+                            return;
+                        }
+
                         if (powertype == POWER_HEALTH)
                         {
                             caster->ModifyHealth(-manaPerSecond);

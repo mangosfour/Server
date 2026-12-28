@@ -2348,6 +2348,71 @@ SpellCastResult Spell::CheckRange(bool strict)
 }
 
 /**
+ * @brief Finds the cost of a spell that applies to a caster.
+ *
+ * A spell can have several costs: Shadow Bolt costs demonic fury in
+ * Metamorphosis and mana otherwise, Jab costs energy or mana by stance.
+ *
+ * @param spellInfo The spell prototype being cast.
+ * @param caster The casting unit.
+ * @return The cost, or NULL if the spell costs nothing for this caster.
+ */
+SpellPowerEntry const* Spell::GetPowerCostEntry(SpellEntry const* spellInfo, Unit const* caster)
+{
+    SpellPowerList const* costs = GetSpellPowerList(spellInfo->ID);
+    if (!costs)
+    {
+        return NULL;
+    }
+
+    SpellPowerEntry const* usual = NULL;
+    for (SpellPowerList::const_iterator itr = costs->begin(); itr != costs->end(); ++itr)
+    {
+        if (!(*itr)->RequiredAura)
+        {
+            // the first one has the lowest difficulty
+            if (!usual)
+            {
+                usual = *itr;
+            }
+        }
+        else if (caster->HasAura((*itr)->RequiredAura))
+        {
+            return *itr;
+        }
+    }
+
+    return usual;
+}
+
+/**
+ * @brief Calculates a percentage of the amount that costs of a power refer to.
+ *
+ * @param caster The casting unit.
+ * @param powerType The power, see Powers.
+ * @param pct The percentage.
+ * @return The amount: of the base mana or health, or of the maximum of other powers.
+ */
+int32 Spell::CalculatePowerPct(Unit const* caster, uint32 powerType, float pct)
+{
+    if (powerType == POWER_HEALTH)
+    {
+        return int32(caster->GetCreateHealth() * pct / 100.0f);
+    }
+    if (powerType == POWER_MANA)
+    {
+        return int32(caster->GetCreateMana() * pct / 100.0f);
+    }
+    if (powerType < MAX_POWERS)
+    {
+        return int32(caster->GetMaxPower(Powers(powerType)) * pct / 100.0f);
+    }
+
+    sLog.outError("Spell::CalculatePowerPct: Unknown power type '%u'", powerType);
+    return 0;
+}
+
+/**
  * @brief Calculates the final power cost for a spell cast.
  *
  * @param spellInfo The spell prototype being cast.
@@ -2364,50 +2429,40 @@ uint32 Spell::CalculatePowerCost(SpellEntry const* spellInfo, Unit* caster, Spel
         return 0;
     }
 
+    SpellPowerEntry const* spellPower = GetPowerCostEntry(spellInfo, caster);
+    if (!spellPower)
+    {
+        return 0;
+    }
+    uint32 const powerType = spellPower->PowerType;
+
     // Spell drain all exist power on cast (Only paladin lay of Hands)
     if (spellInfo->HasAttribute(SPELL_ATTR_EX_DRAIN_ALL_POWER))
     {
         // If power type - health drain all
-        if (spellInfo->GetPowerType() == POWER_HEALTH)
+        if (powerType == POWER_HEALTH)
         {
             return caster->GetHealth();
         }
         // Else drain all power
-        if (spellInfo->GetPowerType() < MAX_POWERS)
+        if (powerType < MAX_POWERS)
         {
-            return caster->GetPower(Powers(spellInfo->GetPowerType()));
+            return caster->GetPower(Powers(powerType));
         }
-        sLog.outError("Spell::CalculateManaCost: Unknown power type '%d' in spell %d", spellInfo->GetPowerType(), spellInfo->ID);
+        sLog.outError("Spell::CalculateManaCost: Unknown power type '%d' in spell %d", powerType, spellInfo->ID);
         return 0;
     }
 
     // Base powerCost
-    int32 powerCost = spellInfo->GetManaCost();
+    int32 powerCost = spellPower->ManaCost;
     // PCT cost from total amount
-    if (uint32 manaCostPct = spellInfo->GetManaCostPercentage())
+    if (spellPower->PowerCostPct > 0.0f)
     {
-        switch (spellInfo->GetPowerType())
-        {
-                // health as power used
-            case POWER_HEALTH:
-                powerCost += manaCostPct * caster->GetCreateHealth() / 100;
-                break;
-            case POWER_MANA:
-                powerCost += manaCostPct * caster->GetCreateMana() / 100;
-                break;
-            case POWER_RAGE:
-            case POWER_FOCUS:
-            case POWER_ENERGY:
-                powerCost += manaCostPct * caster->GetMaxPower(Powers(spellInfo->GetPowerType())) / 100;
-                break;
-            case POWER_RUNE:
-            case POWER_RUNIC_POWER:
-                powerCost += manaCostPct * caster->GetMaxPower(Powers(spellInfo->GetPowerType())) / 100;
-                break;
-            default:
-                sLog.outError("Spell::CalculateManaCost: Unknown power type '%d' in spell %d", spellInfo->GetPowerType(), spellInfo->ID);
-                return 0;
-        }
+        powerCost += CalculatePowerPct(caster, powerType, spellPower->PowerCostPct);
+    }
+    if (powerType == POWER_HEALTH && spellPower->HealthCostPct > 0.0f)
+    {
+        powerCost += int32(caster->GetMaxHealth() * spellPower->HealthCostPct / 100.0f);
     }
 
     SpellSchoolMask schoolMask = spell ? spell->m_spellSchoolMask : GetSpellSchoolMask(spellInfo);
@@ -2416,7 +2471,7 @@ uint32 Spell::CalculatePowerCost(SpellEntry const* spellInfo, Unit* caster, Spel
     for (Unit::AuraList::const_iterator itr = pwrCostAuras.begin(); itr != pwrCostAuras.end(); ++itr)
     {
         if (((*itr)->GetModifier()->m_miscvalue & schoolMask) &&
-            (!(*itr)->GetSpellEffect()->EffectMiscValueB || (*itr)->GetSpellEffect()->EffectMiscValueB & (1 << spellInfo->GetPowerType())))
+            (!(*itr)->GetSpellEffect()->EffectMiscValueB || (*itr)->GetSpellEffect()->EffectMiscValueB & (1 << powerType)))
             powerCost += (*itr)->GetModifier()->m_amount;
     }
 
@@ -2444,7 +2499,7 @@ uint32 Spell::CalculatePowerCost(SpellEntry const* spellInfo, Unit* caster, Spel
     for (Unit::AuraList::const_iterator itr = pwrCostPctAuras.begin(); itr != pwrCostPctAuras.end(); ++itr)
     {
         if (((*itr)->GetModifier()->m_miscvalue & schoolMask) &&
-            (!(*itr)->GetSpellEffect()->EffectMiscValueB || (*itr)->GetSpellEffect()->EffectMiscValueB & (1 << spellInfo->GetPowerType())))
+            (!(*itr)->GetSpellEffect()->EffectMiscValueB || (*itr)->GetSpellEffect()->EffectMiscValueB & (1 << powerType)))
             pctCostMultiplier += (*itr)->GetModifier()->m_amount / 100.0f;
     }
 
@@ -2482,7 +2537,7 @@ SpellCastResult Spell::CheckPower()
     }
 
     // health as power used - need check health amount
-    if (m_spellInfo->GetPowerType() == POWER_HEALTH)
+    if (m_powerType == POWER_HEALTH)
     {
         if (m_caster->GetHealth() <= m_powerCost)
         {
@@ -2492,14 +2547,14 @@ SpellCastResult Spell::CheckPower()
     }
 
     // Check valid power type
-    if (m_spellInfo->GetPowerType() >= MAX_POWERS)
+    if (m_powerType >= MAX_POWERS)
     {
-        sLog.outError("Spell::CheckMana: Unknown power type '%d'", m_spellInfo->GetPowerType());
+        sLog.outError("Spell::CheckMana: Unknown power type '%d'", m_powerType);
         return SPELL_FAILED_UNKNOWN;
     }
 
     // check rune cost only if a spell has PowerType == POWER_RUNE
-    if (m_spellInfo->GetPowerType() == POWER_RUNE)
+    if (m_powerType == POWER_RUNE)
     {
         SpellCastResult failReason = CheckRunePower();
         if (failReason != SPELL_CAST_OK)
@@ -2509,7 +2564,7 @@ SpellCastResult Spell::CheckPower()
     }
 
     // Check power amount
-    Powers powerType = Powers(m_spellInfo->GetPowerType());
+    Powers powerType = Powers(m_powerType);
     if (m_caster->GetPower(powerType) < m_powerCost)
     {
         return SPELL_FAILED_NO_POWER;

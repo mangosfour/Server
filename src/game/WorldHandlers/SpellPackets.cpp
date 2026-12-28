@@ -605,7 +605,7 @@ void Spell::SendSpellStart()
 
     if ((m_caster->GetTypeId() == TYPEID_PLAYER ||
         m_caster->GetTypeId() == TYPEID_UNIT && ((Creature*)m_caster)->IsPet()) &&
-        m_spellInfo->GetPowerType() != POWER_HEALTH)
+        m_powerType != POWER_HEALTH)
         castFlags |= CAST_FLAG_PREDICTED_POWER;
 
     if (m_casttime && (IsSpellHaveEffect(m_spellInfo, SPELL_EFFECT_HEAL) || IsSpellHaveEffect(m_spellInfo, SPELL_EFFECT_HEAL_PCT)) ||
@@ -639,8 +639,8 @@ void Spell::SendSpellStart()
     spell.hasPredictedPower = (castFlags & CAST_FLAG_PREDICTED_POWER) != 0;
     if (spell.hasPredictedPower)
     {
-        spell.predictedPower = m_caster->GetPower(Powers(m_spellInfo->GetPowerType()));
-        spell.predictedPowerType = uint8(m_spellInfo->GetPowerType());
+        spell.predictedPower = m_caster->GetPower(Powers(m_powerType));
+        spell.predictedPowerType = uint8(m_powerType);
     }
 
     if ((castFlags & CAST_FLAG_PREDICTED_RUNES) && m_caster->GetTypeId() == TYPEID_PLAYER)
@@ -699,7 +699,7 @@ void Spell::SendSpellGo()
 
     if ((m_caster->GetTypeId() == TYPEID_PLAYER ||
         m_caster->GetTypeId() == TYPEID_UNIT && ((Creature*)m_caster)->IsPet()) &&
-        m_spellInfo->GetPowerType() != POWER_HEALTH)
+        m_powerType != POWER_HEALTH)
         castFlags |= CAST_FLAG_PREDICTED_POWER;
 
     if (m_caster->GetTypeId() == TYPEID_PLAYER && m_caster->getClass() == CLASS_DEATH_KNIGHT && m_spellInfo->RuneCostID)
@@ -738,8 +738,8 @@ void Spell::SendSpellGo()
     spell.hasPredictedPower = (castFlags & CAST_FLAG_PREDICTED_POWER) != 0;
     if (spell.hasPredictedPower)
     {
-        spell.predictedPowerType = uint8(m_spellInfo->GetPowerType());
-        spell.predictedPower = m_caster->GetPower(Powers(m_spellInfo->GetPowerType()));
+        spell.predictedPowerType = uint8(m_powerType);
+        spell.predictedPower = m_caster->GetPower(Powers(m_powerType));
     }
     spell.hasElevation = (castFlags & CAST_FLAG_ADJUST_MISSILE) != 0;
     spell.elevation = m_targets.GetElevation();

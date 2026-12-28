@@ -1164,6 +1164,8 @@ Spell::Spell(Unit* caster, SpellEntry const* info, bool triggered, ObjectGuid or
     m_autoRepeat = IsAutoRepeatRangedSpell(m_spellInfo);
 
     m_runesState = 0;
+    SpellPowerEntry const* spellPower = GetPowerCostEntry(m_spellInfo, m_caster);
+    m_powerType = spellPower ? spellPower->PowerType : uint32(POWER_MANA);
     m_powerCost = 0;                                        // setup to correct value in Spell::prepare, don't must be used before.
     m_usedHolyPower = 0;
     m_casttime = 0;                                         // setup to correct value in Spell::prepare, don't must be used before.

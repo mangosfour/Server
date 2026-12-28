@@ -870,6 +870,9 @@ class Spell
         SpellCastResult CheckCasterAuras() const;
 
         int32 CalculateDamage(SpellEffectIndex i, Unit* target) { return m_caster->CalculateSpellDamage(target, m_spellInfo, i, &m_currentBasePoints[i]); }
+        /// The cost of the spell that applies to the caster in its stance or form, or NULL if none does
+        static SpellPowerEntry const* GetPowerCostEntry(SpellEntry const* spellInfo, Unit const* caster);
+        static int32 CalculatePowerPct(Unit const* caster, uint32 powerType, float pct);
         static uint32 CalculatePowerCost(SpellEntry const* spellInfo, Unit* caster, Spell const* spell = NULL, Item* castItem = NULL);
 
         bool HaveTargetsForEffect(SpellEffectIndex effect) const;
@@ -1000,6 +1003,7 @@ class Spell
         // Spell data
         SpellSchoolMask m_spellSchoolMask;                  // Spell school (can be overwrite for some spells (wand shoot for example)
         WeaponAttackType m_attackType;                      // For weapon based attack
+        uint32 m_powerType;                                 // Power that the cost is taken from (see Powers)
         uint32 m_powerCost;                                 // Calculated spell cost     initialized only in Spell::prepare
         uint32 m_usedHolyPower;
         int32 m_casttime;                                   // Calculated spell cast time initialized only in Spell::prepare
