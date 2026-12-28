@@ -361,6 +361,12 @@ uint32 Unit::GetCreateMaxPowers(Powers power) const
             return GetTypeId() == TYPEID_PLAYER && ((Player const*)this)->getClass() == CLASS_WARLOCK ? POWER_SOUL_SHARDS_DEFAULT : 0;
         case POWER_CHI:
             return GetTypeId() == TYPEID_PLAYER && ((Player const*)this)->getClass() == CLASS_MONK ? POWER_CHI_DEFAULT : 0;
+        case POWER_SHADOW_ORBS:
+            return GetTypeId() == TYPEID_PLAYER && ((Player const*)this)->getClass() == CLASS_PRIEST ? POWER_SHADOW_ORBS_DEFAULT : 0;
+        case POWER_BURNING_EMBERS:
+            return GetTypeId() == TYPEID_PLAYER && ((Player const*)this)->getClass() == CLASS_WARLOCK ? POWER_BURNING_EMBERS_DEFAULT : 0;
+        case POWER_DEMONIC_FURY:
+            return GetTypeId() == TYPEID_PLAYER && ((Player const*)this)->getClass() == CLASS_WARLOCK ? POWER_DEMONIC_FURY_DEFAULT : 0;
         default:
             return GetCreatePowers(power);
     }

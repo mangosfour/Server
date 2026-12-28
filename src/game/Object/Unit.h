@@ -4190,6 +4190,9 @@ enum PowerDefaults
     POWER_HOLY_POWER_DEFAULT        = 3,
     POWER_SOUL_SHARDS_DEFAULT       = 3,
     POWER_CHI_DEFAULT               = 4,
+    POWER_SHADOW_ORBS_DEFAULT       = 3,
+    POWER_BURNING_EMBERS_DEFAULT    = 40,                   // 4 embers of 10 parts
+    POWER_DEMONIC_FURY_DEFAULT      = 1000,
 };
 
 struct SpellProcEventEntry;                                 // used only privately
