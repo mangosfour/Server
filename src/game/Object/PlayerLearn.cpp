@@ -79,7 +79,9 @@
 #include "LuaEngine.h"
 #endif /* ENABLE_ELUNA */
 
+#include <algorithm>
 #include <cmath>
+#include <vector>
 
 /**
  * @brief Resets the player's learned spells and restores default and quest rewards.
@@ -102,6 +104,7 @@ void Player::resetSpells()
     }
 
     learnDefaultSpells();
+    learnSkillRewardedSpells();
     learnQuestRewardedSpells();
 }
 
@@ -270,7 +273,28 @@ void Player::learnQuestRewardedSpells()
 }
 
 /**
- * @brief Learns or removes spells unlocked by a profession or skill value.
+ * @brief Learns the spells that all of the player's skills give at the current level.
+ */
+void Player::learnSkillRewardedSpells()
+{
+    // a copy, because a learned spell can add another skill
+    std::vector<uint32> skills;
+    for (SkillStatusMap::const_iterator itr = mSkillStatus.begin(); itr != mSkillStatus.end(); ++itr)
+    {
+        if (itr->second.uState != SKILL_DELETED)
+        {
+            skills.push_back(itr->first);
+        }
+    }
+
+    for (std::vector<uint32>::const_iterator itr = skills.begin(); itr != skills.end(); ++itr)
+    {
+        learnSkillRewardedSpells(*itr, GetPureSkillValue(*itr));
+    }
+}
+
+/**
+ * @brief Learns or removes the spells that a skill gives at its value or at the player's level.
  *
  * @param skill_id The skill line identifier.
  * @param skill_value The current skill value.
@@ -279,10 +303,41 @@ void Player::learnSkillRewardedSpells(uint32 skill_id, uint32 skill_value)
 {
     uint32 raceMask  = getRaceMask();
     uint32 classMask = getClassMask();
+
+    // A spell that several skill lines share can give the player the line of
+    // another class, whose abilities must not be learned with it
+    bool isOwnSkill = false;
+    SkillRaceClassInfoMapBounds bounds = sSpellMgr.GetSkillRaceClassInfoMapBounds(skill_id);
+    for (SkillRaceClassInfoMap::const_iterator itr = bounds.first; itr != bounds.second; ++itr)
+    {
+        if ((itr->second->RaceMask & raceMask) && (itr->second->ClassMask & classMask))
+        {
+            isOwnSkill = true;
+            break;
+        }
+    }
+
     for (uint32 j = 0; j < sSkillLineAbilityStore.GetNumRows(); ++j)
     {
         SkillLineAbilityEntry const* pAbility = sSkillLineAbilityStore.LookupEntry(j);
-        if (!pAbility || pAbility->SkillLine != skill_id || pAbility->AcquireMethod != ABILITY_LEARNED_ON_GET_PROFESSION_SKILL)
+        if (!pAbility || pAbility->SkillLine != skill_id)
+        {
+            continue;
+        }
+
+        // race and class abilities come with the player's level, profession
+        // abilities with the value of the skill
+        if (pAbility->AcquireMethod == ABILITY_LEARNED_ON_GET_RACE_OR_CLASS_SKILL)
+        {
+            // ranks of a skill itself (riding) come with other spells or from a trainer
+            SpellEntry const* spellInfo = sSpellStore.LookupEntry(pAbility->Spell);
+            if (!isOwnSkill || !spellInfo || sSpellMgr.GetSpellLearnSkill(pAbility->Spell) ||
+                getLevel() < std::max(spellInfo->GetSpellLevel(), spellInfo->GetBaseLevel()))
+            {
+                continue;
+            }
+        }
+        else if (pAbility->AcquireMethod != ABILITY_LEARNED_ON_GET_PROFESSION_SKILL)
         {
             continue;
         }
