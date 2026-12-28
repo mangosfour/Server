@@ -278,21 +278,6 @@ float Player::GetHealthBonusFromStamina()
 }
 
 /**
- * @brief Computes bonus mana gained from intellect.
- *
- * @return The mana bonus from intellect.
- */
-float Player::GetManaBonusFromIntellect()
-{
-    float intellect = GetStat(STAT_INTELLECT);
-
-    float baseInt = intellect < 20 ? intellect : 20;
-    float moreInt = intellect - baseInt;
-
-    return baseInt + (moreInt * 15.0f);
-}
-
-/**
  * @brief Recalculates player maximum health.
  */
 void Player::UpdateMaxHealth()
@@ -320,12 +305,15 @@ void Player::UpdateMaxPower(Powers power)
 
     uint32 create_power = GetCreateMaxPowers(power);
 
-    // ignore classes without mana
-    float bonusPower = (power == POWER_MANA && create_power > 0) ? GetManaBonusFromIntellect() : 0;
+    // the mana pool depends on the level and the specialization only, not on intellect
+    if (power == POWER_MANA)
+    {
+        create_power = uint32(create_power * (100.0f + GetTotalAuraModifierByMiscValue(SPELL_AURA_MOD_BASE_MANA_PCT, POWER_MANA)) / 100.0f);
+    }
 
     float value = GetModifierValue(unitMod, BASE_VALUE) + create_power;
     value *= GetModifierValue(unitMod, BASE_PCT);
-    value += GetModifierValue(unitMod, TOTAL_VALUE) +  bonusPower;
+    value += GetModifierValue(unitMod, TOTAL_VALUE);
     value *= GetModifierValue(unitMod, TOTAL_PCT);
 
     SetMaxPower(power, uint32(value));
@@ -835,9 +823,10 @@ void Player::ApplyHealthRegenBonus(int32 amount, bool apply)
 void Player::UpdateManaRegen()
 {
     float base_regen = GetCreateMana() * 0.01f;
+    base_regen *= (100.0f + GetTotalAuraModifier(SPELL_AURA_MOD_MANA_REGEN_PCT)) / 100.0f;
 
-    // Mana regen from spirit and intellect
-    float spirit_regen = sqrt(GetStat(STAT_INTELLECT)) * OCTRegenMPPerSpirit();
+    // Mana regen from spirit
+    float spirit_regen = OCTRegenMPPerSpirit();
     // Apply PCT bonus from SPELL_AURA_MOD_POWER_REGEN_PERCENT aura on spirit base regen
     spirit_regen *= GetTotalAuraMultiplierByMiscValue(SPELL_AURA_MOD_POWER_REGEN_PERCENT, POWER_MANA);
 

@@ -463,7 +463,7 @@ pAuraHandler AuraHandler[TOTAL_AURAS] =
     &Aura::HandleNULL,                                      //376 2 spells in 5.1.0
     &Aura::HandleNULL,                                      //377 2 spells in 5.1.0
     &Aura::HandleNULL,                                      //378 1 spells in 5.1.0
-    &Aura::HandleNULL,                                      //379 6 spells in 5.1.0
+    &Aura::HandleAuraModRegenInterrupt,                     //379 SPELL_AURA_MOD_MANA_REGEN_PCT
     &Aura::HandleUnused,                                    //380 0 spells in 5.1.0
     &Aura::HandleNULL,                                      //381 1 spells in 5.1.0
     &Aura::HandleNULL,                                      //382 6 spells in 5.1.0
@@ -497,6 +497,13 @@ pAuraHandler AuraHandler[TOTAL_AURAS] =
     &Aura::HandleUnused,                                    //410 0 spells in 5.1.0
     &Aura::HandleNULL,                                      //411 3 spells in 5.1.0
     &Aura::HandleNULL,                                      //412 2 spells in 5.1.0
+    &Aura::HandleNULL,                                      //413
+    &Aura::HandleNULL,                                      //414
+    &Aura::HandleNULL,                                      //415
+    &Aura::HandleNULL,                                      //416
+    &Aura::HandleNULL,                                      //417
+    &Aura::HandleNULL,                                      //418
+    &Aura::HandleAuraModBaseManaPct,                        //419 SPELL_AURA_MOD_BASE_MANA_PCT
 };
 
 Aura::Aura(SpellEntry const* spellproto, SpellEffectIndex eff, int32* currentBasePoints, SpellAuraHolder* holder, Unit* target, Unit* caster, Item* castItem) :
