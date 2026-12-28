@@ -618,10 +618,16 @@ void Player::UpdateAllCritPercentages()
     UpdateCritPercentage(RANGED_ATTACK);
 }
 
+/// Every class dodges and parries 3% of the attacks without any stats.
+static float const BASE_AVOIDANCE_PERCENT = 3.0f;
+
+// The constants of the diminishing returns, here and in the two functions below, are those of 5.4:
+// http://www.sacredduty.net/2013/08/08/updated-diminishing-returns-coefficients-all-tanks/
+// SimulationCraft uses the same ones (release-548-8). Nobody has measured the classes that cannot tank.
 const float Player::m_diminishing_k[MAX_CLASSES] =
 {
     0.9560f,  // Warrior
-    0.9560f,  // Paladin
+    0.8860f,  // Paladin
     0.9880f,  // Hunter
     0.9880f,  // Rogue
     0.9830f,  // Priest
@@ -629,12 +635,8 @@ const float Player::m_diminishing_k[MAX_CLASSES] =
     0.9880f,  // Shaman
     0.9830f,  // Mage
     0.9830f,  // Warlock
-#if defined (CATA)
-    0.0f,     // ??
-#elif defined(MISTS)
-    0.9880f,  // Monk
-#endif
-    0.9720f   // Druid
+    1.4220f,  // Monk
+    1.2220f   // Druid
 };
 
 /**
@@ -644,16 +646,16 @@ void Player::UpdateParryPercentage()
 {
     const float parry_cap[MAX_CLASSES] =
     {
-        65.631440f,   // Warrior
-        65.631440f,   // Paladin
+        237.186f,     // Warrior
+        237.186f,     // Paladin
         145.560408f,  // Hunter
         145.560408f,  // Rogue
         0.0f,         // Priest
-        65.631440f,   // DK
+        237.186f,     // DK
         145.560408f,  // Shaman
         0.0f,         // Mage
         0.0f,         // Warlock
-        0.0f,         // Monk
+        9064.244f,    // Monk
         0.0f          // Druid
     };
 
@@ -662,8 +664,7 @@ void Player::UpdateParryPercentage()
     uint32 pclass = getClass() - 1;
     if (CanParry() && parry_cap[pclass] > 0.0f)
     {
-        // Base parry
-        float nondiminishing = 5.0f;
+        float nondiminishing = BASE_AVOIDANCE_PERCENT;
         float diminishing = 0.0f;
         GetParryFromStrength(diminishing, nondiminishing);
         // Parry from rating
@@ -685,25 +686,21 @@ void Player::UpdateDodgePercentage()
 {
     const float dodge_cap[MAX_CLASSES] =
     {
-        65.631440f,   // Warrior
-        65.631440f,   // Paladin
+        90.6425f,     // Warrior
+        66.56744f,    // Paladin
         145.560408f,  // Hunter
         145.560408f,  // Rogue
         150.375940f,  // Priest
-        65.631440f,   // DK
+        90.6425f,     // DK
         145.560408f,  // Shaman
         150.375940f,  // Mage
         150.375940f,  // Warlock
-#if defined (CATA)
-        0.0f,         // ??
-#elif defined (MISTS)
-        145.560408f,  // Monk
-#endif
-        116.890707f   // Druid
+        50125.348f,   // Monk
+        150.375940f   // Druid
     };
 
     float diminishing = 0.0f;
-    float nondiminishing = 0.0f;
+    float nondiminishing = BASE_AVOIDANCE_PERCENT;
     // Dodge from agility
     GetDodgeFromAgility(diminishing, nondiminishing);
     // Dodge from SPELL_AURA_MOD_DODGE_PERCENT aura
