@@ -181,6 +181,16 @@ void Spell::EffectSchoolDMG(SpellEffectEntry const* effect)
     {
         SpellClassOptionsEntry const* classOptions = m_spellInfo->GetSpellClassOptions();
 
+        damage = m_caster->ApplyClassSpellFormula(unitTarget, m_spellInfo, damage);
+
+        // Ferocious Bite turns up to 25 more energy into up to twice the damage
+        if (m_spellInfo->ID == 22568)
+        {
+            uint32 extraEnergy = std::min<uint32>(m_caster->GetPower(POWER_ENERGY), 25);
+            damage += damage * int32(extraEnergy) / 25;
+            m_caster->ModifyPower(POWER_ENERGY, -int32(extraEnergy));
+        }
+
         switch(m_spellInfo->GetSpellFamilyName())
         {
             case SPELLFAMILY_GENERIC:

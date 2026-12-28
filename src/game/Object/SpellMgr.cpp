@@ -506,6 +506,46 @@ float CalculateDefaultCoefficient(SpellEntry const* spellProto, DamageEffectType
 }
 
 /**
+ * @brief Gets the spell power coefficient of a spell from the client data.
+ *
+ * @param spellProto The spell entry.
+ * @param damagetype DOT for the periodic part of the spell, anything else for its direct part.
+ * @return The highest coefficient of the matching effects, 0 if there is none.
+ */
+float GetSpellPowerCoefficient(SpellEntry const* spellProto, DamageEffectType damagetype)
+{
+    float coeff = 0.0f;
+    for (int i = 0; i < MAX_EFFECT_INDEX; ++i)
+    {
+        SpellEffectEntry const* spellEffect = spellProto->GetSpellEffect(SpellEffectIndex(i));
+        if (!spellEffect)
+        {
+            continue;
+        }
+
+        bool matches = false;
+        if (damagetype == DOT)
+        {
+            matches = spellEffect->EffectAura == SPELL_AURA_PERIODIC_DAMAGE ||
+                      spellEffect->EffectAura == SPELL_AURA_PERIODIC_HEAL ||
+                      spellEffect->EffectAura == SPELL_AURA_PERIODIC_LEECH;
+        }
+        else
+        {
+            matches = spellEffect->Effect == SPELL_EFFECT_SCHOOL_DAMAGE ||
+                      spellEffect->Effect == SPELL_EFFECT_HEALTH_LEECH ||
+                      spellEffect->Effect == SPELL_EFFECT_HEAL;
+        }
+
+        if (matches)
+        {
+            coeff = std::max(coeff, spellEffect->EffectBonusCoefficient);
+        }
+    }
+    return coeff;
+}
+
+/**
  * @brief Determines which weapon attack type a spell uses.
  *
  * @param spellInfo The spell entry.
