@@ -2660,20 +2660,10 @@ void Aura::PeriodicTick()
                 pdamage = pdamageReductedArmor;
             }
 
-            // Curse of Agony damage-per-tick calculation
-            if (classOptions && classOptions->SpellFamilyName==SPELLFAMILY_WARLOCK && (classOptions->SpellFamilyFlags & UI64LIT(0x0000000000000400)) && spellProto->GetSpellIconID()==544)
+            // Drain Soul deals double damage to a target at or below 20% health
+            if (GetId() == 1120 && target->GetHealth() <= target->GetMaxHealth() / 5)
             {
-                // 1..4 ticks, 1/2 from normal tick damage
-                if (GetAuraTicks() <= 4)
-                {
-                    pdamage = pdamage / 2;
-                }
-                // 9..12 ticks, 3/2 from normal tick damage
-                else if (GetAuraTicks() >= 9)
-                {
-                    pdamage += (pdamage + 1) / 2;        // +1 prevent 0.5 damage possible lost at 1..4 ticks
-                }
-                // 5..8 ticks have normal tick damage
+                pdamage *= 2;
             }
 
             // This method can modify pdamage
@@ -2721,16 +2711,15 @@ void Aura::PeriodicTick()
 
             pCaster->DealDamage(target, pdamage, &cleanDamage, DOT, GetSpellSchoolMask(spellProto), spellProto, true);
 
-            // Drain Soul (chance soul shard)
-            if (pCaster->GetTypeId() == TYPEID_PLAYER && classOptions && classOptions->SpellFamilyName == SPELLFAMILY_WARLOCK && classOptions->SpellFamilyFlags & UI64LIT(0x0000000000004000))
+            // Vampiric Touch gives the priest mana
+            if (GetId() == 34914)
             {
-                // Only from non-grey units
-                if (roll_chance_i(10) &&                    // 1-2 from drain with final and without glyph, 0-1 from damage
-                        ((Player*)pCaster)->isHonorOrXPTarget(target) &&
-                        (target->GetTypeId() != TYPEID_UNIT || ((Player*)pCaster)->isAllowedToLoot((Creature*)target)))
-                {
-                    pCaster->CastSpell(pCaster, 43836, true, NULL, this);
-                }
+                pCaster->CastSpell(pCaster, 34919, true, NULL, this);
+            }
+            // Agony gets stronger each time it deals damage, up to its 10 stacks
+            else if (GetId() == 980 && target->IsAlive() && !GetHolder()->IsDeleted() && GetStackAmount() < spellProto->GetStackAmount())
+            {
+                GetHolder()->SetStackAmount(GetStackAmount() + 1, false);
             }
 
             break;
@@ -3964,12 +3953,6 @@ void Aura::PeriodicDummyTick()
         }
         case SPELLFAMILY_HUNTER:
         {
-            // Explosive Shot
-            if (classOptions && classOptions->SpellFamilyFlags & UI64LIT(0x8000000000000000))
-            {
-                target->CastCustomSpell(target, 53352, &m_modifier.m_amount, 0, 0, true, 0, this, GetCasterGuid());
-                return;
-            }
             switch (spell->ID)
             {
                 // Harpooner's Mark
@@ -4007,12 +3990,12 @@ void Aura::PeriodicDummyTick()
         }
         case SPELLFAMILY_DEATHKNIGHT:
         {
-            // Death and Decay
-            if (classOptions && classOptions->SpellFamilyFlags & UI64LIT(0x0000000000000020))
+            // Death and Decay, the ticking aura is on the death knight
+            if (spell->ID == 43265)
             {
-                if (Unit* caster = GetCaster())
+                if (DynamicObject* area = target->GetDynObject(spell->ID))
                 {
-                    caster->CastCustomSpell(target, 52212, &m_modifier.m_amount, NULL, NULL, true, NULL, this);
+                    target->CastSpell(area->GetPositionX(), area->GetPositionY(), area->GetPositionZ(), 52212, true, NULL, this);
                 }
                 return;
             }
@@ -4175,6 +4158,13 @@ SpellAuraHolder::SpellAuraHolder(SpellEntry const* spellproto, Unit* target, Wor
         {
             modOwner->ApplySpellMod(GetId(), SPELLMOD_CHARGES, m_procCharges);
         }
+    }
+
+    // Both have one charge in the client data that does not get used up: Lightning Shield stays for its whole
+    // duration, and only Arcane Barrage and Evocation end Arcane Charge
+    if (GetId() == 324 || GetId() == 36032)
+    {
+        m_procCharges = 0;
     }
 
     // some custom stack values at aura holder create
@@ -4674,7 +4664,7 @@ bool SpellAuraHolder::ModStackAmount(int32 num)
  *
  * @param stackAmount The new stack amount.
  */
-void SpellAuraHolder::SetStackAmount(uint32 stackAmount)
+void SpellAuraHolder::SetStackAmount(uint32 stackAmount, bool refreshDuration)
 {
     Unit* target = GetTarget();
     Unit* caster = GetCaster();
@@ -4683,7 +4673,7 @@ void SpellAuraHolder::SetStackAmount(uint32 stackAmount)
         return;
     }
 
-    bool refresh = stackAmount >= m_stackAmount;
+    bool refresh = refreshDuration && stackAmount >= m_stackAmount;
     if (stackAmount != m_stackAmount)
     {
         m_stackAmount = stackAmount;
@@ -4711,7 +4701,7 @@ void SpellAuraHolder::SetStackAmount(uint32 stackAmount)
         RefreshHolder();
     }
     else
-        // Stack decreased only send update
+        // Stack decreased, or it may not make the aura last longer: only send update
         SendAuraUpdate(false);
 }
 
@@ -5412,62 +5402,6 @@ void SpellAuraHolder::HandleSpellSpecificBoosts(bool apply)
             }
             break;
         }
-        case SPELLFAMILY_PALADIN:
-        {
-            if (m_spellProto->ID == 31884)                  // Avenging Wrath
-            {
-                if (!apply)
-                {
-                    spellId1 = 57318;                       // Sanctified Wrath (triggered)
-                }
-                else
-                {
-                    int32 percent = 0;
-                    Unit::AuraList const& dummyAuras = m_target->GetAurasByType(SPELL_AURA_DUMMY);
-                    for (Unit::AuraList::const_iterator itr = dummyAuras.begin(); itr != dummyAuras.end(); ++itr)
-                    {
-                        if ((*itr)->GetSpellProto()->GetSpellIconID() == 3029)
-                        {
-                            percent = (*itr)->GetModifier()->m_amount;
-                            break;
-                        }
-                    }
-
-                    // apply in special way
-                    if (percent)
-                    {
-                        spellId1 = 57318;                   // Sanctified Wrath (triggered)
-                        // prevent aura deletion, specially in multi-boost case
-                        SetInUse(true);
-                        m_target->CastCustomSpell(m_target, spellId1, &percent, &percent, NULL, true, NULL);
-                        SetInUse(false);
-                    }
-                    return;
-                }
-                break;
-            }
-
-            // Only process on player casting paladin aura
-            // all aura bonuses applied also in aura area effect way to caster
-            if (GetCasterGuid() != m_target->GetObjectGuid() || !GetCasterGuid().IsPlayer())
-            {
-                return;
-            }
-
-            if (GetSpellSpecific(m_spellProto->ID) != SPELL_AURA)
-            {
-                return;
-            }
-
-            // Sanctified Retribution and Swift Retribution (they share one aura), but not Retribution Aura (already gets modded)
-            if (classOptions && (classOptions->SpellFamilyFlags & UI64LIT(0x0000000000000008))==0)
-                spellId1 = 63531;                           // placeholder for talent spell mods
-            // Improved Concentration Aura (auras bonus)
-            spellId2 = 63510;                               // placeholder for talent spell mods
-            // Improved Devotion Aura (auras bonus)
-            spellId3 = 63514;                               // placeholder for talent spell mods
-            break;
-        }
         case SPELLFAMILY_DEATHKNIGHT:
         {
             // second part of spell apply
@@ -5475,207 +5409,7 @@ void SpellAuraHolder::HandleSpellSpecificBoosts(bool apply)
             {
                 case 49039: spellId1 = 50397; break;        // Lichborne
 
-                case 48263:                                 // Frost Presence
-                case 48265:                                 // Unholy Presence
-                case 48266:                                 // Blood Presence
-                {
-                    // else part one per 3 pair
-                    if (GetId() == 48263 || GetId() == 48265) // Frost Presence or Unholy Presence
-                    {
-                        // Improved Blood Presence
-                        int32 heal_pct = 0;
-                        if (apply)
-                        {
-                            Unit::AuraList const& bloodAuras = m_target->GetAurasByType(SPELL_AURA_DUMMY);
-                            for (Unit::AuraList::const_iterator itr = bloodAuras.begin(); itr != bloodAuras.end(); ++itr)
-                            {
-                                // skip same icon
-                                if ((*itr)->GetSpellProto()->GetSpellFamilyName() == SPELLFAMILY_DEATHKNIGHT &&
-                                    (*itr)->GetSpellProto()->GetSpellIconID() == 2636)
-                                {
-                                    heal_pct = (*itr)->GetModifier()->m_amount;
-                                    break;
-                                }
-                            }
-                        }
-
-                        if (heal_pct)
-                        {
-                            m_target->CastCustomSpell(m_target, 63611, &heal_pct, NULL, NULL, true, NULL, NULL, GetCasterGuid());
-                        }
-                        else
-                        {
-                            m_target->RemoveAurasDueToSpell(63611);
-                        }
-                    }
-                    else
-                        spellId1 = 63611;                   // Improved Blood Presence, trigger for heal
-
-                    if (GetId() == 48263 || GetId() == 48266) // Frost Presence or Blood Presence
-                    {
-                        // Improved Unholy Presence
-                        int32 power_pct = 0;
-                        if (apply)
-                        {
-                            Unit::AuraList const& unholyAuras = m_target->GetAurasByType(SPELL_AURA_DUMMY);
-                            for (Unit::AuraList::const_iterator itr = unholyAuras.begin(); itr != unholyAuras.end(); ++itr)
-                            {
-                                // skip same icon
-                                if ((*itr)->GetSpellProto()->GetSpellFamilyName() == SPELLFAMILY_DEATHKNIGHT &&
-                                    (*itr)->GetSpellProto()->GetSpellIconID() == 2633)
-                                {
-                                    power_pct = (*itr)->GetModifier()->m_amount;
-                                    break;
-                                }
-                            }
-                        }
-                        if (power_pct || !apply)
-                            spellId2 = 49772;               // Unholy Presence, speed part, spell1 used for Improvement presence fit to own presence
-                    }
-                    else
-                    {
-                        spellId1 = 49772;                   // Unholy Presence move speed
-                    }
-
-                    if (GetId() == 48265 || GetId() == 48266)   // Unholy Presence or Blood Presence
-                    {
-                        // Improved Frost Presence
-                        int32 stamina_pct = 0;
-                        if (apply)
-                        {
-                            Unit::AuraList const& frostAuras = m_target->GetAurasByType(SPELL_AURA_DUMMY);
-                            for (Unit::AuraList::const_iterator itr = frostAuras.begin(); itr != frostAuras.end(); ++itr)
-                            {
-                                // skip same icon
-                                if ((*itr)->GetSpellProto()->GetSpellFamilyName() == SPELLFAMILY_DEATHKNIGHT &&
-                                    (*itr)->GetSpellProto()->GetSpellIconID() == 2632)
-                                {
-                                    stamina_pct = (*itr)->GetModifier()->m_amount;
-                                    break;
-                                }
-                            }
-                        }
-
-                        if (stamina_pct)
-                        {
-                            m_target->CastCustomSpell(m_target, 61261, &stamina_pct, NULL, NULL, true, NULL, NULL, GetCasterGuid());
-                        }
-                        else
-                        {
-                            m_target->RemoveAurasDueToSpell(61261);
-                        }
-                    }
-                    else
-                    {
-                        spellId1 = 61261;                   // Frost Presence, stamina
-                    }
-
-                    if (GetId() == 48265)                   // Unholy Presence
-                    {
-                        // Improved Unholy Presence, special case for own presence
-                        int32 power_pct = 0;
-                        if (apply)
-                        {
-                            Unit::AuraList const& unholyAuras = m_target->GetAurasByType(SPELL_AURA_DUMMY);
-                            for (Unit::AuraList::const_iterator itr = unholyAuras.begin(); itr != unholyAuras.end(); ++itr)
-                            {
-                                // skip same icon
-                                if ((*itr)->GetSpellProto()->GetSpellFamilyName() == SPELLFAMILY_DEATHKNIGHT &&
-                                    (*itr)->GetSpellProto()->GetSpellIconID() == 2633)
-                                {
-                                    power_pct = (*itr)->GetModifier()->m_amount;
-                                    break;
-                                }
-                            }
-                        }
-
-                        if (power_pct)
-                        {
-                            int32 bp = 5;
-                            m_target->CastCustomSpell(m_target, 63622, &bp, &bp, &bp, true, NULL, NULL, GetCasterGuid());
-                            m_target->CastCustomSpell(m_target, 65095, &bp, NULL, NULL, true, NULL, NULL, GetCasterGuid());
-                        }
-                        else
-                        {
-                            m_target->RemoveAurasDueToSpell(63622);
-                            m_target->RemoveAurasDueToSpell(65095);
-                        }
-                    }
-                    break;
-                }
-            }
-
-            // Improved Blood Presence
-            if (GetSpellProto()->GetSpellIconID() == 2636 && m_isPassive)
-            {
-                // if presence active: Frost Presence or Unholy Presence
-                if (apply && (m_target->HasAura(48263) || m_target->HasAura(48265)))
-                {
-                    Aura* aura = GetAuraByEffectIndex(EFFECT_INDEX_0);
-                    if (!aura)
-                    {
-                        return;
-                    }
-
-                    int32 bp = aura->GetModifier()->m_amount;
-                    m_target->CastCustomSpell(m_target, 63611, &bp, NULL, NULL, true, NULL, NULL, GetCasterGuid());
-                }
-                else
-                {
-                    m_target->RemoveAurasDueToSpell(63611);
-                }
-                return;
-            }
-
-            // Improved Frost Presence
-            if (GetSpellProto()->GetSpellIconID() == 2632 && m_isPassive)
-            {
-                // if presence active: Unholy Presence or Blood Presence
-                if (apply && (m_target->HasAura(48265) || m_target->HasAura(48266)))
-                {
-                    Aura* aura = GetAuraByEffectIndex(EFFECT_INDEX_0);
-                    if (!aura)
-                    {
-                        return;
-                    }
-
-                    int32 bp0 = aura->GetModifier()->m_amount;
-                    int32 bp1 = 0;                          // disable threat mod part for not Frost Presence case
-                    m_target->CastCustomSpell(m_target, 61261, &bp0, &bp1, NULL, true, NULL, NULL, GetCasterGuid());
-                }
-                else
-                {
-                    m_target->RemoveAurasDueToSpell(61261);
-                }
-                return;
-            }
-
-            // Improved Unholy Presence
-            if (GetSpellProto()->GetSpellIconID() == 2633 && m_isPassive)
-            {
-                // if presence active: Unholy Presence
-                if (apply && m_target->HasAura(48265))
-                {
-                    int32 bp = 5;
-                    m_target->CastCustomSpell(m_target, 63622, &bp, &bp, &bp, true, NULL, NULL, GetCasterGuid());
-                    m_target->CastCustomSpell(m_target, 65095, &bp, NULL, NULL, true, NULL, NULL, GetCasterGuid());
-                }
-                else
-                {
-                    m_target->RemoveAurasDueToSpell(63622);
-                    m_target->RemoveAurasDueToSpell(65095);
-                }
-
-                // if presence active: Frost Presence or Blood Presence
-                if (!apply || m_target->HasAura(48263) || m_target->HasAura(48266))
-                {
-                    spellId1 = 49772;
-                }
-                else
-                {
-                    return;
-                }
-                break;
+                default: return;
             }
             break;
         }

@@ -389,7 +389,6 @@ void Spell::EffectHeal(SpellEffectEntry const* /*effect*/)
                 if (riptide)
                 {
                     addhealth += addhealth / 4;
-                    unitTarget->RemoveAurasDueToSpell(riptide->GetId());
                 }
             }
         }
@@ -747,6 +746,9 @@ void Spell::EffectEnergize(SpellEffectEntry const* effect)
         case 24532:                                         // Burst of Energy
             level_diff = m_caster->getLevel() - 60;
             level_multiplier = 4;
+            break;
+        case 1454:                                          // Life Tap, percent of the caster's maximum health
+            damage = int32(int64(m_caster->GetMaxHealth()) * damage / 100);
             break;
         case 31930:                                         // Judgements of the Wise
         case 48542:                                         // Revitalize (mana restore case)

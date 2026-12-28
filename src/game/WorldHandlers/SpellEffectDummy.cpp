@@ -2912,9 +2912,8 @@ void Spell::EffectDummy(SpellEffectEntry const* effect)
                     {
                         SpellEntry const* spellInfo = sSpellStore.LookupEntry(itr->first);
 
-                        if (spellInfo->GetSpellFamilyName() == SPELLFAMILY_MAGE &&
-                            (GetSpellSchoolMask(spellInfo) & SPELL_SCHOOL_MASK_FROST) &&
-                            spellInfo->ID != 11958 && GetSpellRecoveryTime(spellInfo) > 0)
+                        // Frost Nova, Cone of Cold, Ice Block
+                        if (spellInfo && (spellInfo->ID == 122 || spellInfo->ID == 120 || spellInfo->ID == 45438))
                         {
                             ((Player*)m_caster)->RemoveSpellCooldown((itr++)->first, true);
                         }
@@ -3034,85 +3033,13 @@ void Spell::EffectDummy(SpellEffectEntry const* effect)
         }
         case SPELLFAMILY_WARRIOR:
         {
-            SpellClassOptionsEntry const* warClassOptions = m_spellInfo->GetSpellClassOptions();
             // Charge
-            if (warClassOptions && (warClassOptions->SpellFamilyFlags & UI64LIT(0x1)) && m_spellInfo->GetSpellVisual(0) == 867)
+            if (m_spellInfo->ID == 100)
             {
                 int32 chargeBasePoints0 = damage;
                 m_caster->CastCustomSpell(m_caster, 34846, &chargeBasePoints0, NULL, NULL, true);
                 return;
             }
-            // Execute
-            if (warClassOptions && warClassOptions->SpellFamilyFlags & UI64LIT(0x20000000))
-            {
-                if (!unitTarget)
-                {
-                    return;
-                }
-
-                uint32 rage = m_caster->GetPower(POWER_RAGE);
-
-                // up to max 30 rage cost
-                if (rage > 300)
-                {
-                    rage = 300;
-                }
-
-                // Glyph of Execution bonus
-                uint32 rage_modified = rage;
-
-                if (Aura* aura = m_caster->GetDummyAura(58367))
-                {
-                    rage_modified +=  aura->GetModifier()->m_amount * 10;
-                }
-
-                int32 basePoints0 = damage+int32(rage_modified * effect->EffectChainAmplitude +
-                                                 m_caster->GetTotalAttackPowerValue(BASE_ATTACK)*0.2f);
-
-                m_caster->CastCustomSpell(unitTarget, 20647, &basePoints0, NULL, NULL, true, 0);
-
-                // Sudden Death
-                if (m_caster->HasAura(52437))
-                {
-                    Unit::AuraList const& auras = m_caster->GetAurasByType(SPELL_AURA_PROC_TRIGGER_SPELL);
-                    for (Unit::AuraList::const_iterator itr = auras.begin(); itr != auras.end(); ++itr)
-                    {
-                        // Only Sudden Death have this SpellIconID with SPELL_AURA_PROC_TRIGGER_SPELL
-                        if ((*itr)->GetSpellProto()->GetSpellIconID() == 1989)
-                        {
-                            // saved rage top stored in next affect
-                            uint32 lastrage = (*itr)->GetSpellProto()->CalculateSimpleValue(EFFECT_INDEX_1) * 10;
-                            if (lastrage < rage)
-                            {
-                                rage -= lastrage;
-                            }
-                            break;
-                        }
-                    }
-                }
-
-                m_caster->SetPower(POWER_RAGE, m_caster->GetPower(POWER_RAGE) - rage);
-                return;
-            }
-            // Slam
-            if (warClassOptions && warClassOptions->SpellFamilyFlags & UI64LIT(0x0000000000200000))
-            {
-                if (!unitTarget)
-                {
-                    return;
-                }
-
-                // dummy cast itself ignored by client in logs
-                m_caster->CastCustomSpell(unitTarget, 50782, &damage, NULL, NULL, true);
-                return;
-            }
-            // Concussion Blow
-            if (warClassOptions && warClassOptions->SpellFamilyFlags & UI64LIT(0x0000000004000000))
-            {
-                m_damage += uint32(damage * m_caster->GetTotalAttackPowerValue(BASE_ATTACK) / 100);
-                return;
-            }
-
             switch (m_spellInfo->ID)
             {
                 // Warrior's Wrath
@@ -3173,56 +3100,6 @@ void Spell::EffectDummy(SpellEffectEntry const* effect)
                     m_caster->CastSpell(unitTarget, 30012, true);
                     return;
                 }
-            }
-            break;
-        }
-        case SPELLFAMILY_WARLOCK:
-        {
-            SpellClassOptionsEntry const* wrlClassOptions = m_spellInfo->GetSpellClassOptions();
-            // Life Tap
-            if (wrlClassOptions && wrlClassOptions->SpellFamilyFlags & UI64LIT(0x0000000000040000))
-            {
-                if (unitTarget && (int32(unitTarget->GetHealth()) > damage))
-                {
-                    // Shouldn't Appear in Combat Log
-                    unitTarget->ModifyHealth(-damage);
-
-                    int32 spell_power = m_caster->SpellBaseDamageBonusDone(GetSpellSchoolMask(m_spellInfo));
-                    int32 mana = damage + spell_power / 2;
-
-                    // Improved Life Tap mod
-                    Unit::AuraList const& auraDummy = m_caster->GetAurasByType(SPELL_AURA_DUMMY);
-                    for(Unit::AuraList::const_iterator itr = auraDummy.begin(); itr != auraDummy.end(); ++itr)
-                    {
-                        if ((*itr)->GetSpellProto()->GetSpellFamilyName()==SPELLFAMILY_WARLOCK && (*itr)->GetSpellProto()->GetSpellIconID() == 208)
-                        {
-                            mana = ((*itr)->GetModifier()->m_amount + 100)* mana / 100;
-                        }
-                    }
-                    m_caster->CastCustomSpell(unitTarget, 31818, &mana, NULL, NULL, true);
-
-                    // Mana Feed
-                    int32 manaFeedVal = 0;
-                    Unit::AuraList const& mod = m_caster->GetAurasByType(SPELL_AURA_ADD_FLAT_MODIFIER);
-                    for (Unit::AuraList::const_iterator itr = mod.begin(); itr != mod.end(); ++itr)
-                    {
-                        if ((*itr)->GetSpellProto()->GetSpellFamilyName()==SPELLFAMILY_WARLOCK && (*itr)->GetSpellProto()->GetSpellIconID() == 1982)
-                        {
-                            manaFeedVal+= (*itr)->GetModifier()->m_amount;
-                        }
-                    }
-                    if (manaFeedVal > 0)
-                    {
-                        manaFeedVal = manaFeedVal * mana / 100;
-                        m_caster->CastCustomSpell(m_caster, 32553, &manaFeedVal, NULL, NULL, true, NULL);
-                    }
-                }
-                else
-                {
-                    SendCastResult(SPELL_FAILED_FIZZLE);
-                }
-
-                return;
             }
             break;
         }
@@ -3364,8 +3241,8 @@ void Spell::EffectDummy(SpellEffectEntry const* effect)
                     for (SpellCooldowns::const_iterator itr = cm.begin(); itr != cm.end();)
                     {
                         SpellEntry const *spellInfo = sSpellStore.LookupEntry(itr->first);
-                        SpellClassOptionsEntry const* prepClassOptions = spellInfo->GetSpellClassOptions();
-                        if (prepClassOptions && prepClassOptions->SpellFamilyName == SPELLFAMILY_ROGUE && (prepClassOptions->SpellFamilyFlags & UI64LIT(0x0000024000000860)))
+                        // Vanish, Sprint, Evasion, Dismantle
+                        if (spellInfo && (spellInfo->ID == 1856 || spellInfo->ID == 2983 || spellInfo->ID == 5277 || spellInfo->ID == 51722))
                         {
                             ((Player*)m_caster)->RemoveSpellCooldown((itr++)->first,true);
                         }
@@ -3393,34 +3270,6 @@ void Spell::EffectDummy(SpellEffectEntry const* effect)
         case SPELLFAMILY_HUNTER:
         {
             SpellClassOptionsEntry const* huntClassOptions = m_spellInfo->GetSpellClassOptions();
-            // Steady Shot
-            if (huntClassOptions && huntClassOptions->SpellFamilyFlags & UI64LIT(0x100000000))
-            {
-                if (!unitTarget || !unitTarget->IsAlive())
-                {
-                    return;
-                }
-
-                bool found = false;
-
-                // check dazed affect
-                Unit::AuraList const& decSpeedList = unitTarget->GetAurasByType(SPELL_AURA_MOD_DECREASE_SPEED);
-                for (Unit::AuraList::const_iterator iter = decSpeedList.begin(); iter != decSpeedList.end(); ++iter)
-                {
-                    if ((*iter)->GetSpellProto()->GetSpellIconID()==15 && (*iter)->GetSpellProto()->GetDispel()==0)
-                    {
-                        found = true;
-                        break;
-                    }
-                }
-
-                if (found)
-                {
-                    m_damage += damage;
-                }
-                return;
-            }
-
             // Disengage
             if (huntClassOptions && huntClassOptions->SpellFamilyFlags & UI64LIT(0x0000400000000000))
             {
@@ -3755,34 +3604,13 @@ void Spell::EffectDummy(SpellEffectEntry const* effect)
                 return;
             }
             // Fire Nova
-            if (m_spellInfo->GetSpellIconID() == 33)
+            if (m_spellInfo->ID == 1535)
             {
-                // fire totems slot
-                Totem* totem = m_caster->GetTotem(TOTEM_SLOT_FIRE);
-                if (!totem)
+                // each enemy that burns from the caster's Flame Shock sends out a wave of flames
+                if (unitTarget && unitTarget->GetAura(SPELL_AURA_PERIODIC_DAMAGE, SPELLFAMILY_SHAMAN, UI64LIT(0x0000000010000000), 0, m_caster->GetObjectGuid()))
                 {
-                    return;
+                    m_caster->CastSpell(unitTarget, 8349, true);
                 }
-
-                uint32 triggered_spell_id;
-                switch (m_spellInfo->ID)
-                {
-                    case 1535:  triggered_spell_id = 8349;  break;
-                    case 8498:  triggered_spell_id = 8502;  break;
-                    case 8499:  triggered_spell_id = 8503;  break;
-                    case 11314: triggered_spell_id = 11306; break;
-                    case 11315: triggered_spell_id = 11307; break;
-                    case 25546: triggered_spell_id = 25535; break;
-                    case 25547: triggered_spell_id = 25537; break;
-                    case 61649: triggered_spell_id = 61650; break;
-                    case 61657: triggered_spell_id = 61654; break;
-                    default: return;
-                }
-
-                totem->CastSpell(totem, triggered_spell_id, true, NULL, NULL, m_caster->GetObjectGuid());
-
-                // Fire Nova Visual
-                totem->CastSpell(totem, 19823, true, NULL, NULL, m_caster->GetObjectGuid());
                 return;
             }
             break;
@@ -3793,14 +3621,24 @@ void Spell::EffectDummy(SpellEffectEntry const* effect)
             // Death Coil
             if (dkClassOptions && dkClassOptions->SpellFamilyFlags & UI64LIT(0x002000))
             {
+                if (!unitTarget)
+                {
+                    return;
+                }
+
+                if (m_spellInfo->ID == 47541)
+                {
+                    damage += int32(m_caster->GetTotalAttackPowerValue(BASE_ATTACK) * 0.514f);
+                }
+
                 if (m_caster->IsFriendlyTo(unitTarget))
                 {
-                    if (!unitTarget || unitTarget->GetCreatureType() != CREATURE_TYPE_UNDEAD)
+                    if (unitTarget->GetCreatureType() != CREATURE_TYPE_UNDEAD)
                     {
                         return;
                     }
 
-                    int32 bp = int32(damage * 1.5f);
+                    int32 bp = int32(damage * 3.5f);
                     m_caster->CastCustomSpell(unitTarget, 47633, &bp, NULL, NULL, true);
                 }
                 else
@@ -3810,46 +3648,11 @@ void Spell::EffectDummy(SpellEffectEntry const* effect)
                 }
                 return;
             }
-            // Hungering Cold
-            else if (dkClassOptions && dkClassOptions->SpellFamilyFlags & UI64LIT(0x0000100000000000))
-            {
-                m_caster->CastSpell(m_caster, 51209, true);
-                return;
-            }
             // Death Strike
             else if (dkClassOptions && dkClassOptions->SpellFamilyFlags & UI64LIT(0x0000000000000010))
             {
-                uint32 count = 0;
-                Unit::SpellAuraHolderMap const& auras = unitTarget->GetSpellAuraHolderMap();
-                for (Unit::SpellAuraHolderMap::const_iterator itr = auras.begin(); itr != auras.end(); ++itr)
-                {
-                    if (itr->second->GetSpellProto()->GetDispel() == DISPEL_DISEASE &&
-                        itr->second->GetCasterGuid() == m_caster->GetObjectGuid())
-                    {
-                        ++count;
-                        // max. 15%
-                        if (count == 3)
-                        {
-                            break;
-                        }
-                    }
-                }
-
-                SpellEffectEntry const* dsSpellEffect = m_spellInfo->GetSpellEffect(EFFECT_INDEX_0);
-                int32 bp = int32(count * m_caster->GetMaxHealth() * (dsSpellEffect ? dsSpellEffect->EffectChainAmplitude : 0.0f) / 100);
-
-                // Improved Death Strike (percent stored in nonexistent EFFECT_INDEX_2 effect base points)
-                Unit::AuraList const& auraMod = m_caster->GetAurasByType(SPELL_AURA_ADD_FLAT_MODIFIER);
-                for (Unit::AuraList::const_iterator iter = auraMod.begin(); iter != auraMod.end(); ++iter)
-                {
-                    // only required spell have spellicon for SPELL_AURA_ADD_FLAT_MODIFIER
-                    if ((*iter)->GetSpellProto()->GetSpellIconID() == 2751 && (*iter)->GetSpellProto()->GetSpellFamilyName() == SPELLFAMILY_DEATHKNIGHT)
-                    {
-                        bp += (*iter)->GetSpellProto()->CalculateSimpleValue(EFFECT_INDEX_2) * bp / 100;
-                        break;
-                    }
-                }
-
+                // TODO: 20% of the damage taken in the last 5 seconds, if that is more than this lowest value
+                int32 bp = int32(m_caster->GetMaxHealth() * damage / 100);
                 m_caster->CastCustomSpell(m_caster, 45470, &bp, NULL, NULL, true);
                 return;
             }
@@ -3877,29 +3680,6 @@ void Spell::EffectDummy(SpellEffectEntry const* effect)
                 m_caster->GetNearPoint2D(dest_x, dest_y, m_caster->GetObjectBoundingRadius() + unitTarget->GetObjectBoundingRadius(), m_caster->GetOrientation());
                 unitTarget->CastSpell(dest_x, dest_y, m_caster->GetPositionZ() + 0.5f, spellId, true, NULL, NULL, m_caster->GetObjectGuid(), m_spellInfo);
                 return;
-            }
-            // Obliterate
-            else if (dkClassOptions && dkClassOptions->SpellFamilyFlags & UI64LIT(0x0002000000000000))
-            {
-                // search for Annihilation
-                Unit::AuraList const& dummyList = m_caster->GetAurasByType(SPELL_AURA_DUMMY);
-                for (Unit::AuraList::const_iterator itr = dummyList.begin(); itr != dummyList.end(); ++itr)
-                {
-                    if ((*itr)->GetSpellProto()->GetSpellFamilyName() == SPELLFAMILY_DEATHKNIGHT && (*itr)->GetSpellProto()->GetSpellIconID() == 2710)
-                    {
-                        if (roll_chance_i((*itr)->GetModifier()->m_amount)) // don't consume if found
-                        {
-                            return;
-                        }
-                        else
-                        {
-                            break;
-                        }
-                    }
-                }
-
-                // consume diseases
-                unitTarget->RemoveAurasWithDispelType(DISPEL_DISEASE, m_caster->GetObjectGuid());
             }
             break;
         }

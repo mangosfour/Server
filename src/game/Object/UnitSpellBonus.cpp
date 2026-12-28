@@ -201,7 +201,7 @@ float Unit::CalculateMonkStrikeDamage(float multiplier, bool isSpinningKick) con
  * @param value the value of the spell effect
  * @return the value with the formula of the spell applied
  */
-int32 Unit::ApplyClassSpellFormula(Unit const* target, SpellEntry const* spellProto, int32 value) const
+int32 Unit::ApplyClassSpellFormula(Unit const* target, SpellEntry const* spellProto, int32 value)
 {
     float attackPower = GetTotalAttackPowerValue(BASE_ATTACK);
 
@@ -242,6 +242,9 @@ int32 Unit::ApplyClassSpellFormula(Unit const* target, SpellEntry const* spellPr
             return value + int32(attackPower * (0.35f + (getLevel() >= 80 ? 0.4f : 0.0f) + (getLevel() >= 85 ? 0.75f : 0.0f)));
         case 46968:                                         // Shockwave
             return value + int32(attackPower * spellProto->CalculateSimpleValue(EFFECT_INDEX_2) / 100.0f);
+        // Warlock
+        case 1120:                                          // Drain Soul, each tick
+            return value + int32(std::max(SpellBaseDamageBonusDone(SPELL_SCHOOL_MASK_SHADOW), 0) * 0.257f);
         // Hunter's pets
         case 16827:                                         // Claw
         case 17253:                                         // Bite
@@ -558,17 +561,7 @@ uint32 Unit::SpellDamageBonusDone(Unit* pVictim, SpellEntry const* spellProto, u
             {
                 if (pVictim->IsFrozen() || IsIgnoreUnitState(spellProto, IGNORE_UNIT_TARGET_NON_FROZEN))
                 {
-                    float multiplier = 3.0f;
-
-                    // if target have higher level
-                    if (pVictim->getLevel() > getLevel())
-                        // Glyph of Ice Lance
-                        if (Aura* glyph = GetDummyAura(56377))
-                        {
-                            multiplier = glyph->GetModifier()->m_amount;
-                        }
-
-                    DoneTotalMod *= multiplier;
+                    DoneTotalMod *= 4.0f;
                 }
             }
             // Torment the weak affected (Arcane Barrage, Arcane Blast, Frostfire Bolt, Arcane Missiles, Fireball)
@@ -588,18 +581,6 @@ uint32 Unit::SpellDamageBonusDone(Unit* pVictim, SpellEntry const* spellProto, u
             }
             break;
         }
-        case SPELLFAMILY_WARLOCK:
-        {
-            // Drain Soul
-            if (classOptions && classOptions->SpellFamilyFlags & UI64LIT(0x0000000000004000))
-            {
-                if (pVictim->GetMaxHealth() && pVictim->GetHealth() * 100 / pVictim->GetMaxHealth() <= 25)
-                {
-                    DoneTotalMod *= 4;
-                }
-            }
-            break;
-        }
         case SPELLFAMILY_PRIEST:
         {
             // Smite
@@ -612,20 +593,6 @@ uint32 Unit::SpellDamageBonusDone(Unit* pVictim, SpellEntry const* spellProto, u
                     {
                         DoneTotalMod *= (aur->GetModifier()->m_amount + 100.0f) / 100.0f;
                     }
-            }
-            // Shadow word: Death
-            else if (spellProto->IsFitToFamilyMask(UI64LIT(0x0000000200000000)))
-            {
-                // Glyph of Shadow word: Death
-                if (SpellAuraHolder const* glyph = GetSpellAuraHolder(55682))
-                {
-                    Aura const* hpPct = glyph->GetAuraByEffectIndex(EFFECT_INDEX_0);
-                    Aura const* dmPct = glyph->GetAuraByEffectIndex(EFFECT_INDEX_1);
-                    if (hpPct && dmPct && pVictim->GetHealth() * 100 <= pVictim->GetMaxHealth() * hpPct->GetModifier()->m_amount)
-                    {
-                        DoneTotalMod *= (dmPct->GetModifier()->m_amount + 100.0f) / 100.0f;
-                    }
-                }
             }
             break;
         }
@@ -647,6 +614,16 @@ uint32 Unit::SpellDamageBonusDone(Unit* pVictim, SpellEntry const* spellProto, u
                         }
                     }
                 }
+            }
+            break;
+        }
+        case SPELLFAMILY_SHAMAN:
+        {
+            // Lava Burst deals 50% more damage to a target that burns from the caster's Flame Shock
+            if (classOptions && classOptions->SpellFamilyFlags & UI64LIT(0x0000100000000000) &&
+                pVictim->GetAura(SPELL_AURA_PERIODIC_DAMAGE, SPELLFAMILY_SHAMAN, UI64LIT(0x0000000010000000), 0, GetObjectGuid()))
+            {
+                DoneTotalMod *= 1.5f;
             }
             break;
         }
@@ -1019,15 +996,10 @@ bool Unit::IsSpellCrit(Unit* pVictim, SpellEntry const* spellProto, SpellSchoolM
                 {
                     case SPELLFAMILY_MAGE:
                     {
-                        // Fire Blast
-                        if (spellProto->IsFitToFamilyMask(UI64LIT(0x0000000000000002)) && spellProto->GetSpellIconID() == 12)
+                        // Inferno Blast always crits
+                        if (spellProto->ID == 108853)
                         {
-                            // Glyph of Fire Blast
-                            if (pVictim->HasFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_STUNNED) || pVictim->IsInRoots())
-                                if (Aura* aura = GetAura(56369, EFFECT_INDEX_0))
-                                {
-                                    crit_chance += aura->GetModifier()->m_amount;
-                                }
+                            return true;
                         }
                         break;
                     }
@@ -1081,24 +1053,12 @@ bool Unit::IsSpellCrit(Unit* pVictim, SpellEntry const* spellProto, SpellSchoolM
                                 crit_chance += aura->GetModifier()->m_amount;
                             }
                         }
-                        // Exorcism
-                        else if (spellProto->GetCategory() == 19)
-                        {
-                            if (pVictim->GetCreatureTypeMask() & CREATURE_TYPEMASK_DEMON_OR_UNDEAD)
-                            {
-                                return true;
-                            }
-                        }
                         break;
                     case SPELLFAMILY_SHAMAN:
-                        // Lava Burst
+                        // Lava Burst always crits
                         if (spellProto->IsFitToFamilyMask(UI64LIT(0x0000100000000000)))
                         {
-                            // Flame Shock
-                            if (pVictim->GetAura(SPELL_AURA_PERIODIC_DAMAGE, SPELLFAMILY_SHAMAN, UI64LIT(0x0000000010000000), 0, GetObjectGuid()))
-                            {
-                                return true;
-                            }
+                            return true;
                         }
                         break;
                 }

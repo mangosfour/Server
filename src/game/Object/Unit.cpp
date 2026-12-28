@@ -5465,14 +5465,14 @@ void Unit::ProcDamageAndSpellFor(bool isVictim, Unit* pTarget, uint32 procFlag, 
                         {
                             case 76672: // Hand of Light (Retribution Paladin)
                             case 76659: // Wild Quiver (Marksmanship Hunter)
-                            case 76838: // Strikes of Opportunity (Arms Warrior; cased
-                                        // under SPELLFAMILY_ROGUE in the dummy-aura
-                                        // handler due to a DBC family-name quirk —
-                                        // see the case comment for context. The SD3
-                                        // mastery migration will move it back into
-                                        // its semantically-correct location.)
+                            case 76838: // Strikes of Opportunity (Arms Warrior)
                             case 77222: // Elemental Overload (Elemental Shaman)
                             case 76669: // Illuminated Healing (Holy Paladin)
+                            // Other auras whose case names the spells that set them off
+                            case 12846: // Mastery: Ignite
+                            case 16196: // Resurgence
+                            case 51527: // Static Shock
+                            case 51667: // Cut to the Chase
                                 isCoreHandledMasteryProc = true;
                                 break;
                         }
