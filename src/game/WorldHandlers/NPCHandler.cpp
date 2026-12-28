@@ -59,6 +59,7 @@
 #include "SpellMgr.h"
 #include "Player.h"
 #include "GossipDef.h"
+#include "MopTrainerPackets.h"
 #include "UpdateMask.h"
 #include "ScriptMgr.h"
 #include "Creature.h"
@@ -175,11 +176,7 @@ void WorldSession::SendShowMailBox(ObjectGuid guid)
  */
 void WorldSession::HandleTrainerListOpcode(WorldPacket& recv_data)
 {
-    ObjectGuid guid;
-
-    recv_data >> guid;
-
-    SendTrainerList(guid);
+    SendTrainerList(MopTrainerPackets::ReadListRequest(recv_data));
 }
 
 /**
@@ -194,32 +191,51 @@ void WorldSession::SendTrainerList(ObjectGuid guid)
 }
 
 /**
- * @brief Writes a single trainer spell entry into a trainer list packet.
+ * @brief Adds the spells of one trainer table that the player can use to the trainer window.
  *
- * @param data The packet being built.
- * @param tSpell The trainer spell entry.
- * @param state The trainer spell state for the player.
- * @param fDiscountMod The reputation price discount multiplier.
- * @param can_learn_primary_prof Whether a primary profession can still be learned.
- * @param reqLevel The required player level.
+ * @param player The player looking at the window.
+ * @param spells The spells the trainer has, may be NULL.
+ * @param discountMod The reputation price discount multiplier.
+ * @param entries The lines of the window.
  */
-static void SendTrainerSpellHelper(WorldPacket& data, TrainerSpell const* tSpell, TrainerSpellState state, float fDiscountMod, bool can_learn_primary_prof, uint32 reqLevel)
+static void AddTrainerSpells(Player* player, TrainerSpellData const* spells, float discountMod, std::vector<MopTrainerPackets::ListEntry>& entries)
 {
-    bool primary_prof_first_rank = sSpellMgr.IsPrimaryProfessionFirstRankSpell(tSpell->learnedSpell);
+    if (!spells)
+    {
+        return;
+    }
 
-    SpellChainNode const* chain_node = sSpellMgr.GetSpellChainNode(tSpell->learnedSpell);
+    for (TrainerSpellMap::const_iterator itr = spells->spellList.begin(); itr != spells->spellList.end(); ++itr)
+    {
+        TrainerSpell const* tSpell = &itr->second;
 
-    data << uint32(tSpell->spell);                      // learned spell (or cast-spell in profession case)
-    data << uint8(state == TRAINER_SPELL_GREEN_DISABLED ? TRAINER_SPELL_GREEN : state);
-    data << uint32(floor(tSpell->spellCost * fDiscountMod));
-    data << uint8(reqLevel);
-    data << uint32(tSpell->reqSkill);
-    data << uint32(tSpell->reqSkillValue);
-    data << uint32(primary_prof_first_rank && can_learn_primary_prof ? 1 : 0);
-    // primary prof. learn confirmation dialog
-    data << uint32(primary_prof_first_rank ? 1 : 0);    // must be equal prev. field to have learn button in enabled state
-    data << uint32(!tSpell->IsCastable() && chain_node ? (chain_node->prev ? chain_node->prev : chain_node->req) : 0);
-    data << uint32(!tSpell->IsCastable() && chain_node && chain_node->prev ? chain_node->req : 0);
+        uint32 reqLevel = 0;
+        if (!player->IsSpellFitByClassAndRace(tSpell->learnedSpell, &reqLevel))
+        {
+            continue;
+        }
+
+        reqLevel = tSpell->isProvidedReqLevel ? tSpell->reqLevel : std::max(reqLevel, tSpell->reqLevel);
+
+        TrainerSpellState state = player->GetTrainerSpellState(tSpell, reqLevel);
+
+        MopTrainerPackets::ListEntry entry;
+        entry.spell = tSpell->spell;                        // learned spell (or cast-spell in profession case)
+        entry.cost = uint32(floor(tSpell->spellCost * discountMod));
+        entry.requiredLevel = uint8(reqLevel);
+        entry.requiredSkill = tSpell->reqSkill;
+        entry.requiredSkillValue = tSpell->reqSkillValue;
+        entry.state = uint8(state == TRAINER_SPELL_GREEN_DISABLED ? TRAINER_SPELL_GREEN : state);
+
+        SpellChainNode const* chain_node = sSpellMgr.GetSpellChainNode(tSpell->learnedSpell);
+        if (chain_node && !tSpell->IsCastable())
+        {
+            entry.requiredSpells[0] = chain_node->prev ? chain_node->prev : chain_node->req;
+            entry.requiredSpells[1] = chain_node->prev ? chain_node->req : 0;
+        }
+
+        entries.push_back(entry);
+    }
 }
 
 /**
@@ -266,70 +282,17 @@ void WorldSession::SendTrainerList(ObjectGuid guid, const std::string& strTitle)
         return;
     }
 
-    uint32 maxcount = (cSpells ? cSpells->spellList.size() : 0) + (tSpells ? tSpells->spellList.size() : 0);
-    uint32 TrainerType = cSpells && cSpells->trainerType ? cSpells->trainerType : (tSpells ? tSpells->trainerType : 0);
-
-    WorldPacket data(SMSG_TRAINER_LIST, 8 + 4 + 4 + maxcount * 38 + strTitle.size() + 1);
-    data << ObjectGuid(guid);
-    data << uint32(TrainerType);
-    data << uint32(ci->TrainerTemplateId);
-
-    size_t count_pos = data.wpos();
-    data << uint32(maxcount);
+    uint32 trainerType = cSpells && cSpells->trainerType ? cSpells->trainerType : (tSpells ? tSpells->trainerType : 0);
 
     // reputation discount
     float fDiscountMod = _player->GetReputationPriceDiscount(unit);
-    bool can_learn_primary_prof = GetPlayer()->GetFreePrimaryProfessionPoints() > 0;
 
-    uint32 count = 0;
+    std::vector<MopTrainerPackets::ListEntry> entries;
+    AddTrainerSpells(_player, cSpells, fDiscountMod, entries);
+    AddTrainerSpells(_player, tSpells, fDiscountMod, entries);
 
-    if (cSpells)
-    {
-        for (TrainerSpellMap::const_iterator itr = cSpells->spellList.begin(); itr != cSpells->spellList.end(); ++itr)
-        {
-            TrainerSpell const* tSpell = &itr->second;
-
-            uint32 reqLevel = 0;
-            if (!_player->IsSpellFitByClassAndRace(tSpell->learnedSpell, &reqLevel))
-            {
-                continue;
-            }
-
-            reqLevel = tSpell->isProvidedReqLevel ? tSpell->reqLevel : std::max(reqLevel, tSpell->reqLevel);
-
-            TrainerSpellState state = _player->GetTrainerSpellState(tSpell, reqLevel);
-
-            SendTrainerSpellHelper(data, tSpell, state, fDiscountMod, can_learn_primary_prof, reqLevel);
-
-            ++count;
-        }
-    }
-
-    if (tSpells)
-    {
-        for (TrainerSpellMap::const_iterator itr = tSpells->spellList.begin(); itr != tSpells->spellList.end(); ++itr)
-        {
-            TrainerSpell const* tSpell = &itr->second;
-
-            uint32 reqLevel = 0;
-            if (!_player->IsSpellFitByClassAndRace(tSpell->learnedSpell, &reqLevel))
-            {
-                continue;
-            }
-
-            reqLevel = tSpell->isProvidedReqLevel ? tSpell->reqLevel : std::max(reqLevel, tSpell->reqLevel);
-
-            TrainerSpellState state = _player->GetTrainerSpellState(tSpell, reqLevel);
-
-            SendTrainerSpellHelper(data, tSpell, state, fDiscountMod, can_learn_primary_prof, reqLevel);
-
-            ++count;
-        }
-    }
-
-    data << strTitle;
-
-    data.put<uint32>(count_pos, count);
+    WorldPacket data;
+    MopTrainerPackets::BuildList(data, guid, trainerType, unit->GetEntry(), entries, strTitle);
     SendPacket(&data);
 }
 
@@ -340,10 +303,9 @@ void WorldSession::SendTrainerList(ObjectGuid guid, const std::string& strTitle)
  */
 void WorldSession::HandleTrainerBuySpellOpcode(WorldPacket& recv_data)
 {
-    ObjectGuid guid;
-    uint32 spellId = 0, TrainerTemplateId = 0;
-
-    recv_data >> guid >> TrainerTemplateId >> spellId;
+    MopTrainerPackets::BuyRequest const request = MopTrainerPackets::ReadBuyRequest(recv_data);
+    ObjectGuid const guid = request.trainer;
+    uint32 const spellId = request.spell;
     DEBUG_LOG("WORLD: Received opcode CMSG_TRAINER_BUY_SPELL Trainer: %s, learn spell id is: %u", guid.GetString().c_str(), spellId);
 
     Creature* unit = GetPlayer()->GetNPCIfCanInteractWith(guid, UNIT_NPC_FLAG_TRAINER);
@@ -392,21 +354,25 @@ void WorldSession::HandleTrainerBuySpellOpcode(WorldPacket& recv_data)
         trainState = 1;
     }
 
-    // can't be learn, cheat? Or double learn with lags...
-    uint32 reqLevel = 0;
-    if (!_player->IsSpellFitByClassAndRace(trainer_spell->learnedSpell, &reqLevel))
+    uint32 nSpellCost = 0;
+    if (trainer_spell)
     {
-        trainState = 1;
-    }
+        // can't be learn, cheat? Or double learn with lags...
+        uint32 reqLevel = 0;
+        if (!_player->IsSpellFitByClassAndRace(trainer_spell->learnedSpell, &reqLevel))
+        {
+            trainState = 1;
+        }
 
-    reqLevel = trainer_spell->isProvidedReqLevel ? trainer_spell->reqLevel : std::max(reqLevel, trainer_spell->reqLevel);
-    if (_player->GetTrainerSpellState(trainer_spell, reqLevel) != TRAINER_SPELL_GREEN)
-    {
-        trainState = 1;
-    }
+        reqLevel = trainer_spell->isProvidedReqLevel ? trainer_spell->reqLevel : std::max(reqLevel, trainer_spell->reqLevel);
+        if (_player->GetTrainerSpellState(trainer_spell, reqLevel) != TRAINER_SPELL_GREEN)
+        {
+            trainState = 1;
+        }
 
-    // apply reputation discount
-    uint32 nSpellCost = uint32(floor(trainer_spell->spellCost * _player->GetReputationPriceDiscount(unit)));
+        // apply reputation discount
+        nSpellCost = uint32(floor(trainer_spell->spellCost * _player->GetReputationPriceDiscount(unit)));
+    }
 
     // check money requirement
     if (_player->GetMoney() < nSpellCost && trainState > 1)
@@ -448,11 +414,6 @@ void WorldSession::HandleTrainerBuySpellOpcode(WorldPacket& recv_data)
     {
         _player->learnSpell(spellId, false);
     }
-
-        sendData << ObjectGuid(guid);
-        sendData << uint32(spellId);                                // should be same as in packet from client
-        sendData << uint32(trainState);
-        SendPacket(&sendData);
     }
 }
 

@@ -830,7 +830,7 @@ typedef uint16_t uint16;
  *   SMSG_SPELLINTERRUPTLOG                         0x1851  ACTIVE
  *   SMSG_GODMODE                                   0x1862  DORMANT  [medium-conf]
  *   SMSG_EXPLORATION_EXPERIENCE                    0x189A  ACTIVE   [Wow.exe binary: sub_6BB9C1 reads area ID then experience; sub_7B1384 retained semantic]
- *   SMSG_TRAINER_LIST                              0x189F  DORMANT  [medium-conf]
+ *   SMSG_TRAINER_LIST                              0x189F  ACTIVE   [Wow.exe binary: sub_72F40F]
  *   SMSG_REPORT_PVP_AFK_RESULT                     0x18BE  DORMANT  [medium-conf]
  *   SMSG_GROUP_SET_LEADER                          0x18BF  ACTIVE   [medium-conf]
  *   SMSG_ITEM_TIME_UPDATE                          0x18C1  ACTIVE
@@ -1428,8 +1428,8 @@ typedef uint16_t uint16;
  *   CMSG_SPIRIT_HEALER_ACTIVATE                    0x0340  ACTIVE
  *   CMSG_BATTLEFIELD_MGR_EXIT_REQUEST              0x0343  DORMANT
  *   CMSG_ATTACKSTOP                                0x0345  ACTIVE
- *   CMSG_TRAINER_LIST                              0x034B  DORMANT
- *   CMSG_TRAINER_BUY_SPELL                         0x0352  DORMANT
+ *   CMSG_TRAINER_LIST                              0x034B  ACTIVE
+ *   CMSG_TRAINER_BUY_SPELL                         0x0352  ACTIVE
  *   CMSG_AUTOSTORE_LOOT_ITEM                       0x0354  ACTIVE
  *   CMSG_SWAP_ITEM                                 0x035D  ACTIVE
  *   CMSG_SELF_RES                                  0x0360  ACTIVE
