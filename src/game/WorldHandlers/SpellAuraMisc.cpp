@@ -113,15 +113,6 @@ void Aura::HandleShapeshiftBoosts(bool apply)
             HotWSpellId = 24899;
             MasterShaperSpellId = 48418;
             break;
-        case FORM_SERPENTSTANCE:
-            spellId1 = 115070;
-            break;
-        case FORM_OXSTANCE:
-            spellId1 = 115069;
-            break;
-        case FORM_TIGERSTANCE:
-            spellId1 = 103985;
-            break;
         case FORM_BATTLESTANCE:
             spellId1 = 21156;
             break;
@@ -177,6 +168,9 @@ void Aura::HandleShapeshiftBoosts(bool apply)
         case FORM_ZOMBIE:
         case FORM_UNDEAD:
         case FORM_FRENZY:
+        case FORM_SERPENTSTANCE:                            // the monk's stance spells hold their bonuses themselves
+        case FORM_OXSTANCE:
+        case FORM_TIGERSTANCE:
         case FORM_NONE:
         default:
             break;

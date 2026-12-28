@@ -1429,10 +1429,14 @@ void Player::SetDeathState(DeathState s)
         // clear aura case after resurrection by another way (spells will be applied before next death)
         SetUInt32Value(PLAYER_SELF_RES_SPELL, 0);
 
-        // restore default warrior stance
+        // restore default warrior or monk stance
         if (getClass() == CLASS_WARRIOR)
         {
             CastSpell(this, SPELL_ID_PASSIVE_BATTLE_STANCE, true);
+        }
+        else if (getClass() == CLASS_MONK)
+        {
+            CastSpell(this, SPELL_ID_STANCE_OF_THE_FIERCE_TIGER, true);
         }
     }
 }
