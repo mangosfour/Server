@@ -125,6 +125,8 @@ class ReputationMgr
         void SetInactive(RepListID repListID, bool on);
 
         void ApplyForceReaction(uint32 faction_id, ReputationRank rank, bool apply);
+        /// Start over with the flags of the player's new race, keep what they earned
+        void ResetForNewRace();
 
     public:                                                 // senders
         void SendInitialReputations();

@@ -79,6 +79,11 @@
 #include "OutdoorPvP/OutdoorPvP.h"
 #include "Guild.h"
 #include "Pet.h"
+#include "ReputationMgr.h"
+#include "GridNotifiers.h"
+#include "GridNotifiersImpl.h"
+#include "CellImpl.h"
+#include "GridMap.h"
 #include "SocialMgr.h"
 #include "DBCEnums.h"
 #include <algorithm>
@@ -2311,3 +2316,92 @@ void WorldSession::HandleRequestHotfix(WorldPacket& recv_data)
     }
 }
 
+namespace
+{
+    /// What one answer in the faction window of the Wandering Isle leads to.
+    struct PandarenFactionChoice
+    {
+        uint8 race;
+        uint32 map;
+        float x;
+        float y;
+        float z;
+        float o;
+    };
+
+    /// In the order of the client's answers: 0 is the Horde, 1 the Alliance.
+    PandarenFactionChoice const pandarenFactionChoices[] =
+    {
+        { RACE_PANDAREN_HORDE, 1, 1357.62f, -4373.55f, 26.13f, 0.13f },
+        { RACE_PANDAREN_ALLI, 0, -9066.33f, 433.165f, 93.0558f, 0.663f },
+    };
+
+    uint32 const MAP_WANDERING_ISLE = 860;
+    uint32 const QUEST_A_NEW_FATE = 31450;
+    uint32 const NPC_SPIRIT_OF_MASTER_SHANG_XI = 56013;
+    uint32 const NPC_CREDIT_FACTION_CHOSEN = 64594;
+    uint32 const SPELL_LANGUAGE_PANDAREN_NEUTRAL = 108127;
+    float const FACTION_CHOICE_RANGE = 15.0f;
+}
+
+/**
+ * @brief Handles the choice of a neutral Pandaren for the Alliance or the Horde.
+ *
+ * The choice is final, so it only counts for a player who has the quest for it
+ * and stands before the Spirit of Master Shang Xi.
+ *
+ * @param recv_data The received opcode packet: 0 for the Horde, 1 for the Alliance.
+ */
+void WorldSession::HandleNeutralPlayerSelectFactionOpcode(WorldPacket& recv_data)
+{
+    uint32 answer;
+    recv_data >> answer;
+
+    if (answer >= sizeof(pandarenFactionChoices) / sizeof(pandarenFactionChoices[0]) ||
+        _player->getRace() != RACE_PANDAREN_NEUTRAL || !_player->IsAlive() ||
+        _player->GetMapId() != MAP_WANDERING_ISLE ||
+        _player->GetQuestStatus(QUEST_A_NEW_FATE) != QUEST_STATUS_INCOMPLETE)
+    {
+        return;
+    }
+
+    Creature* master = NULL;
+    MaNGOS::NearestCreatureEntryWithLiveStateInObjectRangeCheck check(
+        *_player, NPC_SPIRIT_OF_MASTER_SHANG_XI, true, false, FACTION_CHOICE_RANGE);
+    MaNGOS::CreatureLastSearcher<MaNGOS::NearestCreatureEntryWithLiveStateInObjectRangeCheck>
+        searcher(master, check);
+    Cell::VisitGridObjects(_player, searcher, FACTION_CHOICE_RANGE);
+    if (!master)
+    {
+        return;
+    }
+
+    PandarenFactionChoice const& choice = pandarenFactionChoices[answer];
+
+    // The other members of the group may choose the other side
+    if (_player->GetGroup() &&
+        !sWorld.getConfig(CONFIG_BOOL_ALLOW_TWO_SIDE_INTERACTION_GROUP))
+    {
+        _player->RemoveFromGroup();
+    }
+
+    _player->SetByteValue(UNIT_FIELD_BYTES_0, 0, choice.race);
+    _player->setFactionForRace(choice.race);
+
+    // The language of the neutral Pandaren gives way to those of the new side
+    _player->removeSpell(SPELL_LANGUAGE_PANDAREN_NEUTRAL);
+    _player->SetSkill(SKILL_PANDAREN_NEUTRAL, 0, 0);
+    _player->learnDefaultSpells();
+    _player->InitTaxiNodesForLevel();
+    _player->GetReputationMgr().ResetForNewRace();
+
+    _player->KilledMonsterCredit(NPC_CREDIT_FACTION_CHOSEN);
+
+    WorldLocation const destination(choice.map, choice.x, choice.y, choice.z, choice.o);
+    _player->SetHomebindToLocation(destination,
+        sTerrainMgr.GetAreaId(choice.map, choice.x, choice.y, choice.z));
+
+    // There is no second choice: keep this one, whatever happens on the way
+    _player->SaveToDB();
+    _player->TeleportTo(destination);
+}
