@@ -243,7 +243,7 @@ class  SpellAuraHolder
         DiminishingGroup getDiminishGroup() const { return m_AuraDRGroup; }
 
         uint32 GetStackAmount() const { return m_stackAmount; }
-        void SetStackAmount(uint32 stackAmount);
+        void SetStackAmount(uint32 stackAmount, bool refreshDuration = true);
         bool ModStackAmount(int32 num); // return true if last charge dropped
 
         Aura* GetAuraByEffectIndex(SpellEffectIndex index) const { return m_auras[index]; }

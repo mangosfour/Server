@@ -811,12 +811,6 @@ SpellSpecific GetSpellSpecific(uint32 spellId)
                 return SPELL_CURSE;
             }
 
-            // Warlock (Demon Armor | Demon Skin | Fel Armor)
-            if (spellInfo->IsFitToFamilyMask(UI64LIT(0x2000002000000000), 0x00000010))
-            {
-                return SPELL_WARLOCK_ARMOR;
-            }
-
             // Unstable Affliction | Immolate
             if (spellInfo->IsFitToFamilyMask(UI64LIT(0x0000010000000004)))
             {
@@ -845,7 +839,7 @@ SpellSpecific GetSpellSpecific(uint32 spellId)
             }
 
             // only hunter aspects have this
-            if (spellInfo->IsFitToFamilyMask(UI64LIT(0x0044000000380000), 0x00001010))
+            if (spellInfo->IsFitToFamilyMask(UI64LIT(0x0000000000300000)))
             {
                 return SPELL_ASPECT;
             }
@@ -2605,7 +2599,7 @@ bool SpellMgr::IsNoStackSpellDueToSpell(uint32 spellId_1, uint32 spellId_2) cons
             }
 
             // *Sanctity Aura -> Unstable Currents and other (multi-family check)
-            if (spellInfo_1->GetSpellIconID()==502 && classOptions2->SpellFamilyName == SPELLFAMILY_GENERIC && spellInfo_2->GetSpellIconID()==502 && spellInfo_2->GetSpellVisual(0)==969 )
+            if (spellInfo_1->GetSpellIconID()==502 && spellInfo_2->GetSpellFamilyName() == SPELLFAMILY_GENERIC && spellInfo_2->GetSpellIconID()==502 && spellInfo_2->GetSpellVisual(0)==969 )
             {
                 return false;
             }
@@ -2709,50 +2703,9 @@ bool SpellMgr::IsNoStackSpellDueToSpell(uint32 spellId_1, uint32 spellId_2) cons
         return true;
     }
 
-    if (!classOptions1 || classOptions1->SpellFamilyName == 0 || !classOptions2 || classOptions2->SpellFamilyName == 0)
-    {
-        return false;
-    }
-
-    if (classOptions1->SpellFamilyName != classOptions2->SpellFamilyName)
-    {
-        return false;
-    }
-
-    bool dummy_only = true;
-    for (int i = 0; i < MAX_EFFECT_INDEX; ++i)
-    {
-        SpellEffectEntry const* spellEffect1 = spellInfo_1->GetSpellEffect(SpellEffectIndex(i));
-        SpellEffectEntry const* spellEffect2 = spellInfo_2->GetSpellEffect(SpellEffectIndex(i));
-
-        if (!spellEffect1 && !spellEffect2)
-        {
-            continue;
-        }
-
-        if (!spellEffect1 || !spellEffect2)
-        {
-            return false;
-        }
-
-        if (spellEffect1->Effect != spellEffect2->Effect ||
-            spellEffect1->EffectItemType != spellEffect2->EffectItemType ||
-            spellEffect1->EffectMiscValue != spellEffect2->EffectMiscValue ||
-            spellEffect1->EffectAura != spellEffect2->EffectAura)
-            return false;
-
-        // ignore dummy only spells
-        if (spellEffect1->Effect && spellEffect1->Effect != SPELL_EFFECT_DUMMY && spellEffect1->EffectAura != SPELL_AURA_DUMMY)
-        {
-            dummy_only = false;
-        }
-    }
-    if (dummy_only)
-    {
-        return false;
-    }
-
-    return true;
+    // Two spells of a class with the same effects do stack: Corruption, Agony and
+    // Unstable Affliction, the poisons of a rogue, Rupture and Deadly Poison
+    return false;
 }
 
 bool SpellMgr::IsSpellCanAffectSpell(SpellEntry const* spellInfo_1, SpellEntry const* spellInfo_2) const
@@ -3356,7 +3309,7 @@ void SpellMgr::CheckUsedSpells(char const* table)
 
         // checks of correctness requirements itself
 
-        if (family < -1 || family > SPELLFAMILY_PET)
+        if (family < -1 || family > SPELLFAMILY_WARLOCK_PET)
         {
             sLog.outError("Table '%s' for spell %u have wrong SpellFamily value(%u), skipped.", table, spell, family);
             continue;

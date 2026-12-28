@@ -1385,25 +1385,35 @@ SpellAuraProcResult Unit::HandleDummyAuraProc(Unit* pVictim, uint32 damage, Aura
             switch (dummySpell->ID)
             {
                 // Ignite
-                case 11119:
-                case 11120:
-                case 12846:
-                case 12847:
-                case 12848:
+                case 12846:                                 // Mastery: Ignite
                 {
-                    switch (dummySpell->ID)
+                    // Fireball, Frostfire Bolt, Inferno Blast, Scorch, Pyroblast
+                    if (effIndex != EFFECT_INDEX_0 || triggerAmount <= 0 || !damage || !pVictim || !procSpell ||
+                        (procSpell->ID != 133 && procSpell->ID != 44614 && procSpell->ID != 108853 &&
+                         procSpell->ID != 2948 && procSpell->ID != 11366))
                     {
-                        case 11119: basepoints[0] = int32(0.04f * damage); break;
-                        case 11120: basepoints[0] = int32(0.08f * damage); break;
-                        case 12846: basepoints[0] = int32(0.12f * damage); break;
-                        case 12847: basepoints[0] = int32(0.16f * damage); break;
-                        case 12848: basepoints[0] = int32(0.20f * damage); break;
-                        default:
-                            sLog.outError("Unit::HandleDummyAuraProc: non handled spell id: %u (IG)", dummySpell->ID);
-                            return SPELL_AURA_PROC_FAILED;
+                        return SPELL_AURA_PROC_FAILED;
                     }
 
                     triggered_spell_id = 12654;
+                    SpellEntry const* igniteSpell = sSpellStore.LookupEntry(triggered_spell_id);
+                    if (!igniteSpell)
+                    {
+                        return SPELL_AURA_PROC_FAILED;
+                    }
+
+                    basepoints[0] = int32(damage * triggerAmount / 100);
+
+                    // what is left of the last Ignite is added to the new one
+                    if (SpellAuraHolder* oldIgnite = pVictim->GetSpellAuraHolder(triggered_spell_id, GetObjectGuid()))
+                    {
+                        if (Aura* tick = oldIgnite->GetAuraByEffectIndex(EFFECT_INDEX_0))
+                        {
+                            basepoints[0] += tick->GetModifier()->m_amount * std::max(int32(tick->GetAuraMaxTicks()) - int32(tick->GetAuraTicks()), 0);
+                        }
+                    }
+
+                    basepoints[0] /= std::max<int32>(GetSpellAuraMaxTicks(igniteSpell), 1);
                     break;
                 }
                 // Glyph of Ice Block
@@ -1467,39 +1477,11 @@ SpellAuraProcResult Unit::HandleDummyAuraProc(Unit* pVictim, uint32 damage, Aura
                 triggered_spell_id = 22858;
                 break;
             }
-            // Second Wind
-            if (dummySpell->GetSpellIconID() == 1697)
-            {
-                // only for spells and hit/crit (trigger start always) and not start from self casted spells (5530 Mace Stun Effect for example)
-                if (procSpell == 0 || !(procEx & (PROC_EX_NORMAL_HIT | PROC_EX_CRITICAL_HIT)) || this == pVictim)
-                {
-                    return SPELL_AURA_PROC_FAILED;
-                }
-                // Need stun or root mechanic
-                if (!(GetAllSpellMechanicMask(procSpell) & IMMUNE_TO_ROOT_AND_STUN_MASK))
-                {
-                    return SPELL_AURA_PROC_FAILED;
-                }
-
-                switch (dummySpell->ID)
-                {
-                    case 29838: triggered_spell_id = 29842; break;
-                    case 29834: triggered_spell_id = 29841; break;
-                    case 42770: triggered_spell_id = 42771; break;
-                    default:
-                        sLog.outError("Unit::HandleDummyAuraProc: non handled spell id: %u (SW)", dummySpell->ID);
-                        return SPELL_AURA_PROC_FAILED;
-                }
-
-                target = this;
-                break;
-            }
-
             // Sweeping Strikes
             if (dummySpell->ID == 12328)
             {
                 // prevent chain of triggered spell from same triggered spell
-                if (procSpell && procSpell->ID == 26654)
+                if (!damage || (procSpell && procSpell->ID == 12723))
                 {
                     return SPELL_AURA_PROC_FAILED;
                 }
@@ -1510,7 +1492,20 @@ SpellAuraProcResult Unit::HandleDummyAuraProc(Unit* pVictim, uint32 damage, Aura
                     return SPELL_AURA_PROC_FAILED;
                 }
 
-                triggered_spell_id = 26654;
+                basepoints[0] = int32(damage * triggerAmount / 100);
+                triggered_spell_id = 12723;
+                break;
+            }
+            // Mastery: Strikes of Opportunity, triggers Opportunity Strike
+            if (dummySpell->ID == 76838)
+            {
+                if (effIndex != EFFECT_INDEX_0 || !roll_chance_i(triggerAmount))
+                {
+                    return SPELL_AURA_PROC_FAILED;
+                }
+
+                triggered_spell_id = 76858;
+                target = pVictim;
                 break;
             }
             break;
@@ -1521,6 +1516,12 @@ SpellAuraProcResult Unit::HandleDummyAuraProc(Unit* pVictim, uint32 damage, Aura
             if (dummyClassOptions && dummyClassOptions->SpellFamilyFlags & UI64LIT(0x0000001000000000))
             {
                 Modifier* mod = triggeredByAura->GetModifier();
+                // only the damage of the warlock counts, the death of the target always does
+                if (GetHealth() > damage && (!pVictim || pVictim->GetObjectGuid() != triggeredByAura->GetCasterGuid()))
+                {
+                    return SPELL_AURA_PROC_FAILED;
+                }
+
                 // if damage is more than need or target die from damage deal finish spell
                 if (mod->m_amount <= (int32)damage || GetHealth() <= damage)
                 {
@@ -1574,10 +1575,21 @@ SpellAuraProcResult Unit::HandleDummyAuraProc(Unit* pVictim, uint32 damage, Aura
             }
             switch (dummySpell->ID)
             {
+                // Glyph of Siphon Life: the amount is in thousandths of a percent
+                case 56218:
+                {
+                    SpellEntry const* siphonLife = sSpellStore.LookupEntry(63106);
+                    if (!siphonLife)
+                    {
+                        return SPELL_AURA_PROC_FAILED;
+                    }
+
+                    DealHeal(this, uint32(uint64(GetMaxHealth()) * triggerAmount / 100000), siphonLife);
+                    return SPELL_AURA_PROC_OK;
+                }
                 // Nightfall & Glyph of Corruption
                 case 18094:
                 case 18095:
-                case 56218:
                 {
                     target = this;
                     triggered_spell_id = 17941;
@@ -2122,84 +2134,22 @@ SpellAuraProcResult Unit::HandleDummyAuraProc(Unit* pVictim, uint32 damage, Aura
                     target = pVictim;
                     break;
                 }
-                // Strikes of Opportunity (Arms Warrior mastery — spell 76838).
-                // Cased under SPELLFAMILY_ROGUE despite being a warrior
-                // mastery because mangosthree's DBC reports the spell with
-                // SpellFamilyName=8 (SPELLFAMILY_ROGUE). The outer
-                // switch(dummySpell->GetSpellFamilyName()) routes by that
-                // field, so the case must live wherever the dispatcher
-                // sends it — diagnosed in-game on 2026-05-17 with a
-                // temporary [DIAG HDA] log line that printed spellFamily=8
-                // for spell 76838 every time the handler was entered.
-                //
-                // The classification is plausibly Blizzard's choice
-                // (mechanic-by-family — the proc shape mirrors Main Gauche
-                // above) but may also be a DBC-extraction quirk. TC's
-                // canonical proc table lists 76838 with SpellFamilyName=4
-                // (WARRIOR), but that's a TC-maintained DB row and not a
-                // direct echo of the client DBC, so it's not conclusive.
-                // Either way, modifying SpellFamilyName via a runtime
-                // const_cast would risk corrupting any other spell that
-                // shares the same SpellClassOptions row, so we follow the
-                // data instead of patching it.
-                //
-                // **Future:** the SD3 mastery migration (see
-                // MASTERY_SD3_ROADMAP.md at workspace root) replaces this
-                // family-block dispatch with per-spell AuraScript hooks,
-                // identical to how TC structures the same handler. Once
-                // that lands the spell will live in spell_warrior.cpp
-                // where it semantically belongs, regardless of the DBC
-                // family-name value.
-                //
-                // Mechanics: procs on melee swings and melee abilities
-                // (PROC_FLAG_SUCCESSFUL_MELEE_HIT | _MELEE_SPELL_HIT) per
-                // the DBC procFlags=0x14. Triggered spell 76858
-                // ("Opportunity Strike") deals an extra melee weapon
-                // hit. Proc chance is the mastery-scaled aura amount
-                // written by Player::UpdateMasteryAuras on EFFECT_0,
-                // matching TC's spell_warr_strikes_of_opportunity at
-                // scripts/Spells/spell_warrior.cpp:828. EFFECT_INDEX_0
-                // gate handles the DBC's placeholder second SPELL_AURA_-
-                // DUMMY effect (Main Gauche pattern).
-                //
-                // CanProcFrom bypass entry IS needed in Unit::ProcDamage-
-                // AndSpellFor for 76838: melee ability casts (Mortal
-                // Strike, Slam, etc.) pass procSpell=m_spellInfo
-                // (non-NULL), so the upstream class-mask check would
-                // otherwise drop them. Self-chain via the triggered
-                // 76858's CAST_END event is caught by the framework-level
-                // CAST_END suppression added earlier in this series.
-                case 76838:
-                {
-                    if (effIndex != EFFECT_INDEX_0)
-                    {
-                        return SPELL_AURA_PROC_FAILED;
-                    }
-                    if (!roll_chance_i(triggerAmount))
-                    {
-                        return SPELL_AURA_PROC_FAILED;
-                    }
-                    triggered_spell_id = 76858;
-                    target = pVictim;
-                    break;
-                }
             }
             // Cut to the Chase
-            if (dummySpell->GetSpellIconID() == 2909)
+            if (dummySpell->ID == 51667)
             {
-                // "refresh your Slice and Dice duration to its 5 combo point maximum"
-                // lookup Slice and Dice
-                AuraList const& sd = GetAurasByType(SPELL_AURA_MOD_MELEE_HASTE);
-                for (AuraList::const_iterator itr = sd.begin(); itr != sd.end(); ++itr)
+                // Eviscerate, Envenom
+                if (!procSpell || (procSpell->ID != 2098 && procSpell->ID != 32645))
                 {
-                    SpellEntry const *spellProto = (*itr)->GetSpellProto();
-                    SpellClassOptionsEntry const* itrClassOptions = spellProto->GetSpellClassOptions();
-                    if (itrClassOptions && itrClassOptions->SpellFamilyName == SPELLFAMILY_ROGUE &&
-                        (itrClassOptions->SpellFamilyFlags & UI64LIT(0x0000000000040000)))
-                    {
-                        (*itr)->GetHolder()->RefreshHolder();
-                        return SPELL_AURA_PROC_OK;
-                    }
+                    return SPELL_AURA_PROC_FAILED;
+                }
+
+                // "refreshes your Slice and Dice duration to its 5 combo point maximum"
+                if (SpellAuraHolder* sliceAndDice = GetSpellAuraHolder(5171))
+                {
+                    sliceAndDice->SetAuraMaxDuration(GetSpellMaxDuration(sliceAndDice->GetSpellProto()));
+                    sliceAndDice->RefreshHolder();
+                    return SPELL_AURA_PROC_OK;
                 }
                 return SPELL_AURA_PROC_FAILED;
             }
@@ -2341,14 +2291,7 @@ SpellAuraProcResult Unit::HandleDummyAuraProc(Unit* pVictim, uint32 damage, Aura
             // Seal of Righteousness - melee proc dummy (addition ${$MWS*(0.011*$AP+0.022*$SPH)} damage)
             if (dummySpell->ID == 20154 && effIndex == EFFECT_INDEX_0)
             {
-                triggered_spell_id = 25742;
-                float ap = GetTotalAttackPowerValue(BASE_ATTACK);
-                int32 holy = SpellBaseDamageBonusDone(SPELL_SCHOOL_MASK_HOLY);
-                if (holy < 0)
-                {
-                    holy = 0;
-                }
-                basepoints[0] = GetAttackTime(BASE_ATTACK) * int32(ap * 0.011f + 0.022f * holy) / 1000;
+                triggered_spell_id = 101423;
                 break;
             }
             // Righteous Vengeance
@@ -2487,27 +2430,9 @@ SpellAuraProcResult Unit::HandleDummyAuraProc(Unit* pVictim, uint32 damage, Aura
                         return SPELL_AURA_PROC_FAILED;
                     }
 
-                    // At melee attack or Hammer of the Righteous spell damage considered as melee attack
-                    if ((procFlag & PROC_FLAG_SUCCESSFUL_MELEE_HIT) || (procSpell && procSpell->ID == 53595))
-                    {
-                        triggered_spell_id = 31803;         // Holy Vengeance
-                    }
-
-                    // Add 5-stack effect from Holy Vengeance
-                    uint32 stacks = 0;
-                    AuraList const& auras = target->GetAurasByType(SPELL_AURA_PERIODIC_DAMAGE);
-                    for (AuraList::const_iterator itr = auras.begin(); itr != auras.end(); ++itr)
-                    {
-                        if (((*itr)->GetId() == 31803) && (*itr)->GetCasterGuid() == GetObjectGuid())
-                        {
-                            stacks = (*itr)->GetStackAmount();
-                            break;
-                        }
-                    }
-                    if (stacks >= 5)
-                    {
-                        CastSpell(target, 42463, true, NULL, triggeredByAura);
-                    }
+                    // the additional damage of the seal, then Censure
+                    CastSpell(target, 42463, true, NULL, triggeredByAura);
+                    triggered_spell_id = 31803;
                     break;
                 }
                 // Judgements of the Wise
@@ -2560,45 +2485,44 @@ SpellAuraProcResult Unit::HandleDummyAuraProc(Unit* pVictim, uint32 damage, Aura
 
                     break;
                 }
-                // Light's Beacon (heal target area aura)
+                // Light's Beacon, this aura is on the paladin who has a beacon
                 case 53651:
                 {
-                    // not do bonus heal for explicit beacon focus healing
-                    if (GetObjectGuid() == triggeredByAura->GetCasterGuid())
+                    if (!damage || !procSpell || procSpell->ID == 53652 || (procFlag & PROC_FLAG_ON_DO_PERIODIC))
                     {
                         return SPELL_AURA_PROC_FAILED;
                     }
 
-                    // beacon
-                    Unit* beacon = triggeredByAura->GetCaster();
-                    if (!beacon)
+                    SpellEntry const* beaconSpell = sSpellStore.LookupEntry(53563);
+                    TrackedAuraTargetMap const& scTargets = GetTrackedAuraTargets(TRACK_AURA_TYPE_SINGLE_TARGET);
+                    TrackedAuraTargetMap::const_iterator found = scTargets.find(beaconSpell);
+                    Unit* beacon = found != scTargets.end() ? GetMap()->GetUnit(found->second) : NULL;
+
+                    // the beacon gets nothing from a heal on itself
+                    if (!beacon || beacon == pVictim || !beacon->IsAlive() || !IsWithinDistInMap(beacon, 60.0f))
                     {
                         return SPELL_AURA_PROC_FAILED;
                     }
 
-                    // find caster main aura at beacon
-                    Aura* dummy = NULL;
-                    Unit::AuraList const& baa = beacon->GetAurasByType(SPELL_AURA_PERIODIC_TRIGGER_SPELL);
-                    for (Unit::AuraList::const_iterator i = baa.begin(); i != baa.end(); ++i)
+                    int32 percent = triggerAmount;
+                    switch (procSpell->ID)
                     {
-                        if ((*i)->GetId() == 53563 && (*i)->GetCasterGuid() == pVictim->GetObjectGuid())
-                        {
-                            dummy = (*i);
+                        case 635:                           // Holy Light
+                            percent = triggerAmount * 2;
                             break;
-                        }
+                        case 82327:                         // Holy Radiance
+                        case 85222:                         // Light of Dawn
+                        case 119952:                        // Light's Hammer
+                        case 114852:                        // Holy Prism
+                        case 114871:
+                            percent = triggerAmount * 3 / 10;
+                            break;
+                        default:
+                            break;
                     }
 
-                    // original heal must be form beacon caster
-                    if (!dummy)
-                    {
-                        return SPELL_AURA_PROC_FAILED;
-                    }
-
-                    triggered_spell_id = 53652;             // Beacon of Light
-                    basepoints[0] = triggeredByAura->GetModifier()->m_amount * damage / 100;
-
-                    // cast with original caster set but beacon to beacon for apply caster mods and avoid LoS check
-                    beacon->CastCustomSpell(beacon, triggered_spell_id, &basepoints[0], NULL, NULL, true, castItem, triggeredByAura, pVictim->GetObjectGuid());
+                    basepoints[0] = int32(damage * percent / 100);
+                    CastCustomSpell(beacon, 53652, &basepoints[0], NULL, NULL, true, castItem, triggeredByAura);
                     return SPELL_AURA_PROC_OK;
                 }
                 // Seal of Corruption (damage calc on apply aura)
@@ -3180,9 +3104,11 @@ SpellAuraProcResult Unit::HandleDummyAuraProc(Unit* pVictim, uint32 damage, Aura
                 target = this;
                 basepoints[0] = triggerAmount;
 
-                // Glyph of Earth Shield
                 if (Unit* caster = triggeredByAura->GetCaster())
                 {
+                    basepoints[0] += int32(std::max(caster->SpellBaseHealingBonusDone(SPELL_SCHOOL_MASK_NATURE), 0) * 0.13f);
+
+                    // Glyph of Earth Shield
                     if (Aura* aur = caster->GetDummyAura(63279))
                     {
                         int32 aur_mod = aur->GetModifier()->m_amount;
@@ -3193,39 +3119,43 @@ SpellAuraProcResult Unit::HandleDummyAuraProc(Unit* pVictim, uint32 damage, Aura
                 triggered_spell_id = 379;
                 break;
             }
-            // Improved Water Shield
-            if (dummySpell->GetSpellIconID() == 2287)
+            // Resurgence, needs Water Shield
+            if (dummySpell->ID == 16196)
             {
-                if (!procSpell)
+                if (!procSpell || !HasAura(52127))
                 {
                     return SPELL_AURA_PROC_FAILED;
                 }
 
-                // Lesser Healing Wave need aditional 60% roll
-                if (procClassOptions && (procClassOptions->SpellFamilyFlags & UI64LIT(0x0000000000000080)) && !roll_chance_i(60))
+                float share = 0.0f;
+                switch (procSpell->ID)
+                {
+                    case 331:                               // Healing Wave
+                    case 77472:                             // Greater Healing Wave
+                        share = 1.0f;
+                        break;
+                    case 8004:                              // Healing Surge
+                    case 61295:                             // Riptide
+                    case 73685:                             // Unleash Life
+                        share = 0.6f;
+                        break;
+                    case 1064:                              // Chain Heal
+                        share = 0.333f;
+                        break;
+                    default:
+                        return SPELL_AURA_PROC_FAILED;
+                }
+
+                SpellEntry const* resurgence = sSpellStore.LookupEntry(101033);
+                if (!resurgence)
                 {
                     return SPELL_AURA_PROC_FAILED;
                 }
-                // Chain Heal needs additional 30% roll
-                if (procClassOptions && (procClassOptions->SpellFamilyFlags & UI64LIT(0x0000000000000100)) && !roll_chance_i(30))
-                {
-                    return SPELL_AURA_PROC_FAILED;
-                }
-                // lookup water shield
-                AuraList const& vs = GetAurasByType(SPELL_AURA_PROC_TRIGGER_SPELL);
-                for (AuraList::const_iterator itr = vs.begin(); itr != vs.end(); ++itr)
-                {
-                    SpellClassOptionsEntry const* itrClassOptions = (*itr)->GetSpellProto()->GetSpellClassOptions();
-                    if (itrClassOptions && itrClassOptions->SpellFamilyName == SPELLFAMILY_SHAMAN &&
-                        (itrClassOptions->SpellFamilyFlags & UI64LIT(0x0000002000000000)))
-                    {
-                        SpellEffectEntry const* itrSpellEffect = (*itr)->GetSpellProto()->GetSpellEffect((*itr)->GetEffIndex());
-                        uint32 spell = itrSpellEffect ? itrSpellEffect->EffectTriggerSpell : 0;
-                        CastSpell(this, spell, true, castItem, triggeredByAura);
-                        return SPELL_AURA_PROC_OK;
-                    }
-                }
-                return SPELL_AURA_PROC_FAILED;
+
+                basepoints[0] = int32(CalculateSpellDamage(this, resurgence, EFFECT_INDEX_0) * share * triggerAmount / 100.0f);
+                triggered_spell_id = 101033;
+                target = this;
+                break;
             }
             // Lightning Overload
             if (dummySpell->GetSpellIconID() == 2018)            // only this spell have SpellFamily Shaman SpellIconID == 2018 and dummy aura
@@ -3289,43 +3219,34 @@ SpellAuraProcResult Unit::HandleDummyAuraProc(Unit* pVictim, uint32 damage, Aura
 
                 return SPELL_AURA_PROC_OK;
             }
-            // Static Shock
-            if (dummySpell->GetSpellIconID() == 3059)
+            // Lightning Shield, a hit does not use it up
+            if (dummySpell->ID == 324)
             {
-                // lookup Lightning Shield
-                AuraList const& vs = GetAurasByType(SPELL_AURA_PROC_TRIGGER_SPELL);
-                for (AuraList::const_iterator itr = vs.begin(); itr != vs.end(); ++itr)
+                if (!pVictim || !pVictim->IsAlive() || (GetTypeId() == TYPEID_PLAYER && ((Player*)this)->HasSpellCooldown(26364)))
                 {
-                    SpellClassOptionsEntry const* itrClassOptions = (*itr)->GetSpellProto()->GetSpellClassOptions();
-                    if (itrClassOptions && itrClassOptions->SpellFamilyName == SPELLFAMILY_SHAMAN &&
-                        (itrClassOptions->SpellFamilyFlags & UI64LIT(0x0000000000000400)))
-                    {
-                        uint32 spell = 0;
-                        switch ((*itr)->GetId())
-                        {
-                            case   324: spell = 26364; break;
-                            case   325: spell = 26365; break;
-                            case   905: spell = 26366; break;
-                            case   945: spell = 26367; break;
-                            case  8134: spell = 26369; break;
-                            case 10431: spell = 26370; break;
-                            case 10432: spell = 26363; break;
-                            case 25469: spell = 26371; break;
-                            case 25472: spell = 26372; break;
-                            case 49280: spell = 49278; break;
-                            case 49281: spell = 49279; break;
-                            default:
-                                return SPELL_AURA_PROC_FAILED;
-                        }
-                        CastSpell(target, spell, true, castItem, triggeredByAura);
-                        if ((*itr)->GetHolder()->DropAuraCharge())
-                        {
-                            RemoveAuraHolderFromStack((*itr)->GetId());
-                        }
-                        return SPELL_AURA_PROC_OK;
-                    }
+                    return SPELL_AURA_PROC_FAILED;
                 }
-                return SPELL_AURA_PROC_FAILED;
+
+                CastSpell(pVictim, 26364, true, castItem, triggeredByAura);
+                if (cooldown && GetTypeId() == TYPEID_PLAYER)
+                {
+                    ((Player*)this)->AddSpellCooldown(26364, 0, time(NULL) + cooldown);
+                }
+
+                return SPELL_AURA_PROC_CANT_TRIGGER;
+            }
+            // Static Shock: Stormstrike, Stormblast and Lava Lash can set off the Lightning Shield
+            if (dummySpell->ID == 51527)
+            {
+                if (!procSpell || !HasAura(324) ||
+                    (procSpell->ID != 32175 && procSpell->ID != 115357 && procSpell->ID != 60103))
+                {
+                    return SPELL_AURA_PROC_FAILED;
+                }
+
+                triggered_spell_id = 26364;
+                target = pVictim;
+                break;
             }
             // Frozen Power
             if (dummySpell->GetSpellIconID() == 3780)
@@ -3887,38 +3808,7 @@ SpellAuraProcResult Unit::HandleProcTriggerSpellAuraProc(Unit* pVictim, uint32 d
         }
         case SPELLFAMILY_WARRIOR:
         {
-            // Deep Wounds (replace triggered spells to directly apply DoT), dot spell have familyflags
-            if (auraClassOptions && auraClassOptions->SpellFamilyFlags == UI64LIT(0x0) && auraSpellInfo->GetSpellIconID() == 243)
-            {
-                float weaponDamage;
-                // DW should benefit of attack power, damage percent mods etc.
-                if (haveOffhandWeapon() && getAttackTimer(BASE_ATTACK) > getAttackTimer(OFF_ATTACK))
-                {
-                    weaponDamage = (GetFloatValue(UNIT_FIELD_MINOFFHANDDAMAGE) + GetFloatValue(UNIT_FIELD_MAXOFFHANDDAMAGE)) / 2;
-                }
-                else
-                {
-                    weaponDamage = (GetFloatValue(UNIT_FIELD_MINDAMAGE) + GetFloatValue(UNIT_FIELD_MAXDAMAGE)) / 2;
-                }
-
-                switch (auraSpellInfo->ID)
-                {
-                    case 12834: basepoints[EFFECT_INDEX_0] = int32(weaponDamage * 16 / 100); break;
-                    case 12849: basepoints[EFFECT_INDEX_0] = int32(weaponDamage * 32 / 100); break;
-                    case 12867: basepoints[EFFECT_INDEX_0] = int32(weaponDamage * 48 / 100); break;
-                    // Impossible case
-                    default:
-                        sLog.outError("Unit::HandleProcTriggerSpellAuraProc: DW unknown spell rank %u", auraSpellInfo->ID);
-                        return SPELL_AURA_PROC_FAILED;
-                }
-
-                // 1 tick/sec * 6 sec = 6 ticks
-                basepoints[EFFECT_INDEX_0] /= 6;
-
-                trigger_spell_id = 12721;
-                break;
-            }
-            else if (auraSpellInfo->GetSpellIconID() == 2961)    // Taste for Blood
+            if (auraSpellInfo->GetSpellIconID() == 2961)    // Taste for Blood
             {
                 // only at real damage
                 if (!damage)
@@ -4304,7 +4194,9 @@ SpellAuraProcResult Unit::HandleProcTriggerSpellAuraProc(Unit* pVictim, uint32 d
                 {
                     return SPELL_AURA_PROC_FAILED;
                 }
-                if (procSpell->ID != 85256 && procSpell->ID != 35395 && procSpell->ID != 53385)
+                // Templar's Verdict, Crusader Strike, Divine Storm, Hammer of the Righteous, Hammer of Wrath
+                if (procSpell->ID != 85256 && procSpell->ID != 35395 && procSpell->ID != 53385 &&
+                    procSpell->ID != 53595 && procSpell->ID != 24275)
                 {
                     return SPELL_AURA_PROC_FAILED;
                 }
@@ -4550,19 +4442,6 @@ SpellAuraProcResult Unit::HandleProcTriggerSpellAuraProc(Unit* pVictim, uint32 d
             if (GetTypeId() == TYPEID_PLAYER)
             {
                 ((Player*)this)->RemoveSpellCategoryCooldown(1209, true);
-            }
-            break;
-        }
-        // Maelstrom Weapon
-        case 53817:
-        {
-            // have rank dependent proc chance, ignore too often cases
-            // PPM = 2.5 * (rank of talent),
-            uint32 rank = sSpellMgr.GetSpellRank(auraSpellInfo->ID);
-            // 5 rank -> 100% 4 rank -> 80% and etc from full rate
-            if (!roll_chance_i(20 * rank))
-            {
-                return SPELL_AURA_PROC_FAILED;
             }
             break;
         }
@@ -5044,7 +4923,7 @@ SpellAuraProcResult Unit::HandleAddPctModifierAuraProc(Unit* /*pVictim*/, uint32
     return SPELL_AURA_PROC_OK;
 }
 
-SpellAuraProcResult Unit::HandleModDamagePercentDoneAuraProc(Unit* /*pVictim*/, uint32 /*damage*/, Aura* triggeredByAura, SpellEntry const* procSpell, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 cooldown)
+SpellAuraProcResult Unit::HandleModDamagePercentDoneAuraProc(Unit* /*pVictim*/, uint32 /*damage*/, Aura* triggeredByAura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 cooldown)
 {
     SpellEntry const* spellInfo = triggeredByAura->GetSpellProto();
     Item* castItem = triggeredByAura->GetCastItemGuid() && GetTypeId() == TYPEID_PLAYER
@@ -5064,10 +4943,6 @@ SpellAuraProcResult Unit::HandleModDamagePercentDoneAuraProc(Unit* /*pVictim*/, 
 
         CastCustomSpell(this, 34075, &bp, NULL, NULL, true, castItem, triggeredByAura);
     }
-    // Arcane Blast
-    else if (spellInfo->ID == 36032 && procSpell->GetSpellFamilyName() == SPELLFAMILY_MAGE && procSpell->GetSpellIconID() == 2294)
-        // prevent proc from self(spell that triggered this aura)
-        return SPELL_AURA_PROC_FAILED;
 
     return SPELL_AURA_PROC_OK;
 }
@@ -5113,7 +4988,7 @@ SpellAuraProcResult Unit::HandleManaShieldAuraProc(Unit* pVictim, uint32 /*damag
     uint32 triggered_spell_id = 0;
     Unit* target = pVictim;
 
-    switch(dummyClassOptions->SpellFamilyName)
+    switch (dummySpell->GetSpellFamilyName())
     {
         case SPELLFAMILY_MAGE:
         {

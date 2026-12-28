@@ -408,22 +408,14 @@ void Spell::cast(bool skipCheck)
                     m_caster->RemoveSpellsCausingAura(SPELL_AURA_HASTE_SPELLS);
                 }
             }
-            // Fingers of Frost
-            else if (m_spellInfo->ID == 44544)
-            {
-                AddPrecastSpell(74396);                     // Fingers of Frost
-            }
             break;
         }
         case SPELLFAMILY_WARRIOR:
         {
-            // Shield Slam
-            if (classOpt && (classOpt->SpellFamilyFlags & UI64LIT(0x0000020000000000)) && m_spellInfo->GetCategory()==1209)
+            // Deep Wounds: Mortal Strike, Bloodthirst, Devastate
+            if ((m_spellInfo->ID == 12294 || m_spellInfo->ID == 23881 || m_spellInfo->ID == 20243) && m_caster->HasAura(115768))
             {
-                if (m_caster->HasAura(58375))               // Glyph of Blocking
-                {
-                    AddTriggeredSpell(58374);               // Glyph of Blocking
-                }
+                AddTriggeredSpell(115767);
             }
             // Bloodrage
             if (classOpt && (classOpt->SpellFamilyFlags & UI64LIT(0x0000000000000100)))
@@ -454,61 +446,24 @@ void Spell::cast(bool skipCheck)
             {
                 AddTriggeredSpell(41637);
             }
-
-            switch (m_spellInfo->ID)
-            {
-                case 15237: AddTriggeredSpell(23455); break;// Holy Nova, rank 1
-                case 15430: AddTriggeredSpell(23458); break;// Holy Nova, rank 2
-                case 15431: AddTriggeredSpell(23459); break;// Holy Nova, rank 3
-                case 27799: AddTriggeredSpell(27803); break;// Holy Nova, rank 4
-                case 27800: AddTriggeredSpell(27804); break;// Holy Nova, rank 5
-                case 27801: AddTriggeredSpell(27805); break;// Holy Nova, rank 6
-                case 25331: AddTriggeredSpell(25329); break;// Holy Nova, rank 7
-                case 48077: AddTriggeredSpell(48075); break;// Holy Nova, rank 8
-                case 48078: AddTriggeredSpell(48076); break;// Holy Nova, rank 9
-                default: break;
-            }
             break;
         }
         case SPELLFAMILY_DRUID:
         {
-            // Faerie Fire (Feral)
-            if (m_spellInfo->ID == 16857 && m_caster->GetShapeshiftForm() != FORM_CAT)
-            {
-                AddTriggeredSpell(60089);
-            }
             // Clearcasting
-            else if (m_spellInfo->ID == 16870)
+            if (m_spellInfo->ID == 16870)
             {
                 if (m_caster->HasAura(70718))               // Item - Druid T10 Balance 2P Bonus
                 {
                     AddPrecastSpell(70721);                 // Omen of Doom
                 }
             }
-            // Berserk (Bear Mangle part)
-            else if (m_spellInfo->ID == 50334)
-            {
-                AddTriggeredSpell(58923);
-            }
             break;
         }
-        case SPELLFAMILY_ROGUE:
-            // Fan of Knives (main hand)
-            if (m_spellInfo->ID == 51723 && m_caster->GetTypeId() == TYPEID_PLAYER &&
-                    ((Player*)m_caster)->haveOffhandWeapon())
-            {
-                AddTriggeredSpell(52874);                   // Fan of Knives (offhand)
-            }
-            break;
         case SPELLFAMILY_HUNTER:
         {
-            // Deterrence
-            if (m_spellInfo->ID == 19263)
-            {
-                AddPrecastSpell(67801);
-            }
             // Kill Command
-            else if (m_spellInfo->ID == 34026)
+            if (m_spellInfo->ID == 34026)
             {
                 if (m_caster->HasAura(37483))               // Improved Kill Command - Item set bonus
                 {
@@ -532,39 +487,15 @@ void Spell::cast(bool skipCheck)
                     AddPrecastSpell(71166);                 // Divine Illumination
                 }
             }
-            // Hand of Reckoning
-            else if (m_spellInfo->ID == 62124)
-            {
-                if (!m_targets.getUnitTarget() || m_targets.getUnitTarget()->GetTargetGuid() != m_caster->GetObjectGuid())
-                {
-                    AddPrecastSpell(67485);                 // Hand of Rekoning (no typos in name ;) )
-                }
-            }
-            // Divine Shield, Divine Protection or Hand of Protection
-            else if (classOpt && classOpt->SpellFamilyFlags & UI64LIT(0x0000000000400080))
+            // Divine Shield, Hand of Protection, Lay on Hands
+            else if (classOpt && classOpt->SpellFamilyFlags & UI64LIT(0x0000000000408080))
             {
                 AddPrecastSpell(25771);                     // Forbearance
-                AddPrecastSpell(61987);                     // Avenging Wrath Marker
-            }
-            // Lay on Hands
-            else if (classOpt && classOpt->SpellFamilyFlags & UI64LIT(0x0000000000008000))
-            {
-                // only for self cast
-                if (m_caster == m_targets.getUnitTarget())
-                {
-                    AddPrecastSpell(25771);                 // Forbearance
-                }
-            }
-            // Avenging Wrath
-            else if (classOpt && classOpt->SpellFamilyFlags & UI64LIT(0x0000200000000000))
-            {
-                AddPrecastSpell(61987);                     // Avenging Wrath Marker
             }
             break;
         }
         case SPELLFAMILY_SHAMAN:
         {
-            SpellEffectEntry const* spellEffect = m_spellInfo->GetSpellEffect(EFFECT_INDEX_0);
             // Bloodlust
             if (m_spellInfo->ID == 2825)
             {
@@ -580,10 +511,6 @@ void Spell::cast(bool skipCheck)
             {
                 AddPrecastSpell(58876);
             }
-            // Totem of Wrath
-            else if (spellEffect && spellEffect->Effect==SPELL_EFFECT_APPLY_AREA_AURA_RAID && classOpt && classOpt->SpellFamilyFlags & UI64LIT(0x0000000004000000))
-                // only for main totem spell cast
-                AddTriggeredSpell(30708);                   // Totem of Wrath
             break;
         }
         case SPELLFAMILY_DEATHKNIGHT:
@@ -1156,6 +1083,17 @@ void Spell::finish(bool ok)
 
     /*if (IsRangedAttackResetSpell())
         m_caster->resetAttackTimer(RANGED_ATTACK);*/
+
+    // Arcane Barrage and Evocation use up all Arcane Charges, their own effect still has the bonus
+    if (m_spellInfo->ID == 44425 || m_spellInfo->ID == 12051)
+    {
+        m_caster->RemoveAurasDueToSpell(36032);
+    }
+    // Arcane Missiles generates one for a mage who has Arcane Charges
+    else if (m_spellInfo->ID == 5143 && m_caster->HasAura(114664))
+    {
+        m_caster->CastSpell(m_caster, 36032, true);
+    }
 
     // Clear combo at finish state
     if (m_caster->GetTypeId() == TYPEID_PLAYER && NeedsComboPoints(m_spellInfo))

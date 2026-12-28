@@ -988,9 +988,8 @@ void Unit::RemoveAuraHolderDueToSpellByDispel(uint32 spellId, uint32 stackAmount
     {
         if (Aura* dotAura = GetAura(SPELL_AURA_PERIODIC_DAMAGE, SPELLFAMILY_WARLOCK, UI64LIT(0x010000000000), 0x00000000, casterGuid))
         {
-            // use clean value for initial damage
-            int32 damage = dotAura->GetSpellProto()->CalculateSimpleValue(EFFECT_INDEX_0);
-            damage *= 9;
+            // eight times the damage of a tick
+            int32 damage = dotAura->GetModifier()->m_amount * 8;
 
             // Remove spell auras from stack
             RemoveAuraHolderFromStack(spellId, stackAmount, casterGuid, AURA_REMOVE_BY_DISPEL);
@@ -1007,68 +1006,6 @@ void Unit::RemoveAuraHolderDueToSpellByDispel(uint32 spellId, uint32 stackAmount
         {
             int32 amount = (dotAura->GetModifier()->m_amount / dotAura->GetStackAmount()) * stackAmount;
             CastCustomSpell(this, 33778, &amount, NULL, NULL, true, NULL, dotAura, casterGuid);
-
-            if (Unit* caster = dotAura->GetCaster())
-            {
-                int32 returnmana = (spellEntry->GetManaCostPercentage() * caster->GetCreateMana() / 100) * stackAmount / 2;
-                caster->CastCustomSpell(caster, 64372, &returnmana, NULL, NULL, true, NULL, dotAura, casterGuid);
-            }
-        }
-    }
-    // Flame Shock
-    else if (classOptions && classOptions->SpellFamilyName == SPELLFAMILY_SHAMAN && (classOptions->SpellFamilyFlags & UI64LIT(0x10000000)))
-    {
-        Unit* caster = NULL;
-        uint32 triggeredSpell = 0;
-
-        if (Aura* dotAura = GetAura(SPELL_AURA_PERIODIC_DAMAGE, SPELLFAMILY_SHAMAN, UI64LIT(0x10000000), 0x00000000, casterGuid))
-        {
-            caster = dotAura->GetCaster();
-        }
-
-        if (caster && !caster->IsDead())
-        {
-            Unit::AuraList const& auras = caster->GetAurasByType(SPELL_AURA_DUMMY);
-            for (Unit::AuraList::const_iterator i = auras.begin(); i != auras.end(); ++i)
-            {
-                switch ((*i)->GetId())
-                {
-                    case 51480: triggeredSpell = 64694; break; // Lava Flows, Rank 1
-                    case 51481: triggeredSpell = 65263; break; // Lava Flows, Rank 2
-                    case 51482: triggeredSpell = 65264; break; // Lava Flows, Rank 3
-                    default: continue;
-                }
-                break;
-            }
-        }
-
-        // Remove spell auras from stack
-        RemoveAuraHolderFromStack(spellId, stackAmount, casterGuid, AURA_REMOVE_BY_DISPEL);
-
-        // Haste
-        if (triggeredSpell)
-        {
-            caster->CastSpell(caster, triggeredSpell, true);
-        }
-        return;
-    }
-    // Vampiric touch (first dummy aura)
-    else if (classOptions && classOptions->SpellFamilyName == SPELLFAMILY_PRIEST && classOptions->SpellFamilyFlags & UI64LIT(0x0000040000000000))
-    {
-        if (Aura* dot = GetAura(SPELL_AURA_PERIODIC_DAMAGE, SPELLFAMILY_PRIEST, UI64LIT(0x0000040000000000), 0x00000000, casterGuid))
-        {
-            if (dot->GetCaster())
-            {
-                // use clean value for initial damage
-                int32 bp0 = dot->GetSpellProto()->CalculateSimpleValue(EFFECT_INDEX_1);
-                bp0 *= 8;
-
-                // Remove spell auras from stack
-                RemoveAuraHolderFromStack(spellId, stackAmount, casterGuid, AURA_REMOVE_BY_DISPEL);
-
-                CastCustomSpell(this, 64085, &bp0, NULL, NULL, true, NULL, NULL, casterGuid);
-                return;
-            }
         }
     }
 

@@ -445,7 +445,6 @@ void Aura::HandlePeriodicDamage(bool apply, bool Real)
 
     Unit* target = GetTarget();
     SpellEntry const* spellProto = GetSpellProto();
-    SpellClassOptionsEntry const* classOptions = spellProto->GetSpellClassOptions();
 
     // For prevent double apply bonuses
     bool loading = (target->GetTypeId() == TYPEID_PLAYER && ((Player*)target)->GetSession()->PlayerLoading());
@@ -462,101 +461,6 @@ void Aura::HandlePeriodicDamage(bool apply, bool Real)
         if (!caster)
         {
             return;
-        }
-
-        if (!classOptions)
-        {
-            return;
-        }
-
-        switch (classOptions->SpellFamilyName)
-        {
-            case SPELLFAMILY_WARRIOR:
-            {
-                // Rend
-                if (classOptions->SpellFamilyFlags & UI64LIT(0x0000000000000020))
-                {
-                    // $0.2*(($MWB+$mwb)/2+$AP/14*$MWS) bonus per tick
-                    float ap = caster->GetTotalAttackPowerValue(BASE_ATTACK);
-                    int32 mws = caster->GetAttackTime(BASE_ATTACK);
-                    float mwb_min = caster->GetWeaponDamageRange(BASE_ATTACK, MINDAMAGE);
-                    float mwb_max = caster->GetWeaponDamageRange(BASE_ATTACK, MAXDAMAGE);
-                    m_modifier.m_amount += int32(((mwb_min + mwb_max) / 2 + ap * mws / 14000) * 0.2f);
-                    // If used while target is above 75% health, Rend does 35% more damage
-                    if (spellProto->CalculateSimpleValue(EFFECT_INDEX_1) != 0 &&
-                            target->GetHealth() > target->GetMaxHealth() * spellProto->CalculateSimpleValue(EFFECT_INDEX_1) / 100)
-                        m_modifier.m_amount += m_modifier.m_amount * spellProto->CalculateSimpleValue(EFFECT_INDEX_2) / 100;
-                }
-                break;
-            }
-            case SPELLFAMILY_DRUID:
-            {
-                // Rip
-                if (classOptions->SpellFamilyFlags & UI64LIT(0x000000000000800000))
-                {
-                    if (caster->GetTypeId() != TYPEID_PLAYER)
-                    {
-                        break;
-                    }
-
-                    // 0.01*$AP*cp
-                    uint8 cp = ((Player*)caster)->GetComboPoints();
-
-                    // Idol of Feral Shadows. Cant be handled as SpellMod in SpellAura:Dummy due its dependency from CPs
-                    Unit::AuraList const& dummyAuras = caster->GetAurasByType(SPELL_AURA_DUMMY);
-                    for (Unit::AuraList::const_iterator itr = dummyAuras.begin(); itr != dummyAuras.end(); ++itr)
-                    {
-                        if ((*itr)->GetId() == 34241)
-                        {
-                            m_modifier.m_amount += cp * (*itr)->GetModifier()->m_amount;
-                            break;
-                        }
-                    }
-                    m_modifier.m_amount += int32(caster->GetTotalAttackPowerValue(BASE_ATTACK) * cp / 100);
-                }
-                break;
-            }
-            case SPELLFAMILY_ROGUE:
-            {
-                // Rupture
-                if (classOptions->SpellFamilyFlags & UI64LIT(0x000000000000100000))
-                {
-                    if (caster->GetTypeId() != TYPEID_PLAYER)
-                    {
-                        break;
-                    }
-                    // 1 point : ${($m1+$b1*1+0.015*$AP)*4} damage over 8 secs
-                    // 2 points: ${($m1+$b1*2+0.024*$AP)*5} damage over 10 secs
-                    // 3 points: ${($m1+$b1*3+0.03*$AP)*6} damage over 12 secs
-                    // 4 points: ${($m1+$b1*4+0.03428571*$AP)*7} damage over 14 secs
-                    // 5 points: ${($m1+$b1*5+0.0375*$AP)*8} damage over 16 secs
-                    float AP_per_combo[6] = {0.0f, 0.015f, 0.024f, 0.03f, 0.03428571f, 0.0375f};
-                    uint8 cp = ((Player*)caster)->GetComboPoints();
-                    if (cp > 5) cp = 5;
-                    {
-                        m_modifier.m_amount += int32(caster->GetTotalAttackPowerValue(BASE_ATTACK) * AP_per_combo[cp]);
-                    }
-                }
-                break;
-            }
-            case SPELLFAMILY_PALADIN:
-            {
-                // Holy Vengeance / Blood Corruption
-                if (classOptions->SpellFamilyFlags & UI64LIT(0x0000080000000000) && spellProto->GetSpellVisual(0) == 7902)
-                {
-                    // AP * 0.025 + SPH * 0.013 bonus per tick
-                    float ap = caster->GetTotalAttackPowerValue(BASE_ATTACK);
-                    int32 holy = caster->SpellBaseDamageBonusDone(GetSpellSchoolMask(spellProto));
-                    if (holy < 0)
-                    {
-                        holy = 0;
-                    }
-                    m_modifier.m_amount += int32(GetStackAmount()) * (int32(ap * 0.025f) + int32(holy * 13 / 1000));
-                }
-                break;
-            }
-            default:
-                break;
         }
 
         if (m_modifier.m_auraname == SPELL_AURA_PERIODIC_DAMAGE)

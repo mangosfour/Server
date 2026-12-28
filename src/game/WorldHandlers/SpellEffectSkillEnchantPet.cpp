@@ -1094,7 +1094,6 @@ void Spell::EffectWeaponDmg(SpellEffectEntry const* effect)
     }
 
     // some spell specific modifiers
-    bool spellBonusNeedWeaponDamagePercentMod = false;      // if set applied weapon damage percent mode to spell bonus
 
     float weaponDamagePercentMod = 1.0f;                    // applied to weapon damage and to fixed effect damage bonus
     float totalDamagePercentMod  = 1.0f;                    // applied to final bonus+weapon damage
@@ -1129,80 +1128,10 @@ void Spell::EffectWeaponDmg(SpellEffectEntry const* effect)
             }
             break;
         }
-        case SPELLFAMILY_WARRIOR:
-        {
-            // Devastate
-            if (m_spellInfo->GetSpellVisual(0) == 12295 && m_spellInfo->GetSpellIconID() == 1508)
-            {
-                // Sunder Armor
-                Aura* sunder = unitTarget->GetAura(SPELL_AURA_MOD_RESISTANCE_PCT, SPELLFAMILY_WARRIOR, UI64LIT(0x0000000000004000), 0x00000000, m_caster->GetObjectGuid());
-
-                // Devastate bonus and sunder armor refresh
-                if (sunder)
-                {
-                    sunder->GetHolder()->RefreshHolder();
-                    spell_bonus += sunder->GetStackAmount() * CalculateDamage(EFFECT_INDEX_2, unitTarget);
-                }
-
-                // Devastate causing Sunder Armor Effect
-                // and no need to cast over max stack amount
-                if (!sunder || sunder->GetStackAmount() < sunder->GetSpellProto()->GetStackAmount())
-                {
-                    m_caster->CastSpell(unitTarget, 58567, true);
-                }
-            }
-            break;
-        }
         case SPELLFAMILY_ROGUE:
         {
-            // Mutilate (for each hand)
-            if (classOptions && classOptions->SpellFamilyFlags & UI64LIT(0x600000000))
-            {
-                bool found = false;
-                // fast check
-                if (unitTarget->HasAuraState(AURA_STATE_DEADLY_POISON))
-                {
-                    found = true;
-                }
-                // full aura scan
-                else
-                {
-                    Unit::SpellAuraHolderMap const& auras = unitTarget->GetSpellAuraHolderMap();
-                    for (Unit::SpellAuraHolderMap::const_iterator itr = auras.begin(); itr != auras.end(); ++itr)
-                    {
-                        if (itr->second->GetSpellProto()->GetDispel() == DISPEL_POISON)
-                        {
-                            found = true;
-                            break;
-                        }
-                    }
-                }
-
-                if (found)
-                {
-                    totalDamagePercentMod *= 1.2f;          // 120% if poisoned
-                }
-            }
-            // Fan of Knives
-            else if (m_caster->GetTypeId()==TYPEID_PLAYER && classOptions && (classOptions->SpellFamilyFlags & UI64LIT(0x0004000000000000)))
-            {
-                Item* weapon = ((Player*)m_caster)->GetWeaponForAttack(m_attackType, true, true);
-                if (weapon && weapon->GetProto()->SubClass == ITEM_SUBCLASS_WEAPON_DAGGER)
-                {
-                    totalDamagePercentMod *= 1.5f;          // 150% to daggers
-                }
-            }
-            // Ghostly Strike
-            else if (m_caster->GetTypeId() == TYPEID_PLAYER && m_spellInfo->ID == 14278)
-            {
-                Item* weapon = ((Player*)m_caster)->GetWeaponForAttack(m_attackType, true, true);
-                if (weapon && weapon->GetProto()->SubClass == ITEM_SUBCLASS_WEAPON_DAGGER)
-                {
-                    totalDamagePercentMod *= 1.44f;         // 144% to daggers
-                }
-            }
             // Hemorrhage
-            else if (m_caster->GetTypeId() == TYPEID_PLAYER && classOptions && (classOptions->SpellFamilyFlags & UI64LIT(0x2000000)))
+            if (m_caster->GetTypeId() == TYPEID_PLAYER && classOptions && (classOptions->SpellFamilyFlags & UI64LIT(0x2000000)))
             {
                 Item* weapon = ((Player*)m_caster)->GetWeaponForAttack(m_attackType, true, true);
                 if (weapon && weapon->GetProto()->SubClass == ITEM_SUBCLASS_WEAPON_DAGGER)
@@ -1227,17 +1156,6 @@ void Spell::EffectWeaponDmg(SpellEffectEntry const* effect)
             }
             break;
         }
-        case SPELLFAMILY_HUNTER:
-        {
-            // Kill Shot
-            if (classOptions && classOptions->SpellFamilyFlags & UI64LIT(0x80000000000000))
-            {
-                // 0.4*RAP added to damage (that is 0.2 if we apply PercentMod (200%) to spell_bonus, too)
-                spellBonusNeedWeaponDamagePercentMod = true;
-                spell_bonus += int32(0.2f * m_caster->GetTotalAttackPowerValue(RANGED_ATTACK));
-            }
-            break;
-        }
         case SPELLFAMILY_SHAMAN:
         {
             // Skyshatter Harness item set bonus
@@ -1259,9 +1177,23 @@ void Spell::EffectWeaponDmg(SpellEffectEntry const* effect)
         }
         case SPELLFAMILY_DEATHKNIGHT:
         {
-            // Blood Strike, Heart Strike, Obliterate
-            // Blood-Caked Strike
-            if (m_spellInfo->GetSpellIconID() == 1736)
+            // Blood Strike, Obliterate, Heart Strike: more damage for each disease of the caster
+            float bonusPerDisease = 0.0f;
+            switch (m_spellInfo->ID)
+            {
+                case 45902:                                 // Blood Strike
+                    bonusPerDisease = CalculateDamage(EFFECT_INDEX_2, unitTarget) / 1000.0f;
+                    break;
+                case 49020:                                 // Obliterate
+                case 66198:                                 // Obliterate, off hand
+                    bonusPerDisease = CalculateDamage(EFFECT_INDEX_2, unitTarget) / 200.0f;
+                    break;
+                case 55050:                                 // Heart Strike
+                    bonusPerDisease = CalculateDamage(EFFECT_INDEX_2, unitTarget) / 100.0f;
+                    break;
+            }
+
+            if (bonusPerDisease > 0.0f)
             {
                 uint32 count = 0;
                 Unit::SpellAuraHolderMap const& auras = unitTarget->GetSpellAuraHolderMap();
@@ -1269,51 +1201,12 @@ void Spell::EffectWeaponDmg(SpellEffectEntry const* effect)
                 {
                     if (itr->second->GetSpellProto()->GetDispel() == DISPEL_DISEASE &&
                         itr->second->GetCasterGuid() == m_caster->GetObjectGuid())
-                        ++count;
-                }
-
-                if (count)
-                {
-                    // Effect 1(for Blood-Caked Strike)/3(other) damage is bonus
-                    float bonus = count * CalculateDamage(m_spellInfo->GetSpellIconID() == 1736 ? EFFECT_INDEX_0 : EFFECT_INDEX_2, unitTarget) / 100.0f;
-                    // Blood Strike, Blood-Caked Strike and Obliterate store bonus*2
-                    if ((classOptions && classOptions->SpellFamilyFlags & UI64LIT(0x0002000000400000)) ||
-                        m_spellInfo->GetSpellIconID() == 1736)
-                        bonus /= 2.0f;
-
-                    totalDamagePercentMod *= 1.0f + bonus;
-                }
-
-                // Heart Strike secondary target
-                if (m_spellInfo->GetSpellIconID() == 3145)
-                    if (m_targets.getUnitTarget() != unitTarget)
                     {
-                        weaponDamagePercentMod /= 2.0f;
+                        ++count;
                     }
-            }
-            // Glyph of Blood Strike
-            if ( classOptions && classOptions->SpellFamilyFlags & UI64LIT(0x0000000000400000) &&
-                m_caster->HasAura(59332) &&
-                unitTarget->HasAuraType(SPELL_AURA_MOD_DECREASE_SPEED))
-            {
-                totalDamagePercentMod *= 1.2f;              // 120% if snared
-            }
-            // Glyph of Death Strike
-            if ( classOptions && classOptions->SpellFamilyFlags & UI64LIT(0x0000000000000010) &&
-                m_caster->HasAura(59336))
-            {
-                int32 rp = m_caster->GetPower(POWER_RUNIC_POWER) / 10;
-                if (rp > 25)
-                {
-                    rp = 25;
                 }
-                totalDamagePercentMod *= 1.0f + rp / 100.0f;
-            }
-            // Glyph of Plague Strike
-            if ( classOptions && classOptions->SpellFamilyFlags & UI64LIT(0x0000000000000001) &&
-                m_caster->HasAura(58657) )
-            {
-                totalDamagePercentMod *= 1.2f;
+
+                totalDamagePercentMod *= 1.0f + count * bonusPerDisease;
             }
             break;
         }
@@ -1350,12 +1243,6 @@ void Spell::EffectWeaponDmg(SpellEffectEntry const* effect)
     }
 
     // apply weaponDamagePercentMod to spell bonus also
-    if (spellBonusNeedWeaponDamagePercentMod)
-    {
-        spell_bonus = int32(spell_bonus * weaponDamagePercentMod);
-    }
-
-    // non-weapon damage
     int32 bonus = spell_bonus + fixed_bonus;
 
     // apply to non-weapon bonus weapon total pct effect, weapon total flat effect included in weapon damage
@@ -1383,16 +1270,8 @@ void Spell::EffectWeaponDmg(SpellEffectEntry const* effect)
     // prevent negative damage
     m_damage += uint32(bonus > 0 ? bonus : 0);
 
-    // Hemorrhage
-    if (m_spellInfo->IsFitToFamily(SPELLFAMILY_ROGUE, UI64LIT(0x0000000002000000)))
-    {
-        if (m_caster->GetTypeId() == TYPEID_PLAYER)
-        {
-            ((Player*)m_caster)->AddComboPoints(unitTarget, 1);
-        }
-    }
     // Mangle (Cat): CP
-    else if (m_spellInfo->IsFitToFamily(SPELLFAMILY_DRUID, UI64LIT(0x0000040000000000)))
+    if (m_spellInfo->IsFitToFamily(SPELLFAMILY_DRUID, UI64LIT(0x0000040000000000)))
     {
         if (m_caster->GetTypeId() == TYPEID_PLAYER)
         {

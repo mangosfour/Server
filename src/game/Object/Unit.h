@@ -6718,7 +6718,7 @@ class Unit : public WorldObject
 
         int32 SpellBonusWithCoeffs(SpellEntry const* spellProto, int32 total, int32 benefit, int32 ap_benefit, DamageEffectType damagetype, bool donePart);
         float CalculateMonkStrikeDamage(float multiplier, bool isSpinningKick = false) const;
-        int32 ApplyClassSpellFormula(Unit const* target, SpellEntry const* spellProto, int32 value) const;
+        int32 ApplyClassSpellFormula(Unit const* target, SpellEntry const* spellProto, int32 value);
         int32 SpellBaseDamageBonusDone(SpellSchoolMask schoolMask);
         int32 SpellBaseDamageBonusTaken(SpellSchoolMask schoolMask);
         uint32 SpellDamageBonusDone(Unit* pVictim, SpellEntry const* spellProto, uint32 pdamage, DamageEffectType damagetype, uint32 stack = 1);

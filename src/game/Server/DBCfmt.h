@@ -136,7 +136,7 @@ const char SpellAuraOptionsEntryfmt[]="dxxiiiixx";                  // TODO: NEE
 const char SpellAuraRestrictionsEntryfmt[]="dxxiiiiiiii";           // 5.4.8
 const char SpellCastingRequirementsEntryfmt[]="dixxixi";            // 5.3.0 Checked
 const char SpellCategoriesEntryfmt[]="dxxiiiiiix";                  // 5.4.8
-const char SpellClassOptionsEntryfmt[]="dxiiiix";
+const char SpellClassOptionsEntryfmt[]="dxiiixi";
 const char SpellCooldownsEntryfmt[]="dxxiii";                       // 5.4.8
 //                                1        10        20        30
 const char SpellEffectEntryfmt[]="niifiiiffiiiiiifiifiiiiixiiiix";  // 5.4.8
