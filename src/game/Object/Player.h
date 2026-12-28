@@ -5322,6 +5322,9 @@ class Player : public Unit
         // Learn spells rewarded by a skill
         void learnSkillRewardedSpells(uint32 id, uint32 value);
 
+        // Learn spells rewarded by all skills of the player, such as the class spells for the level
+        void learnSkillRewardedSpells();
+
         // Get the teleport destination
         WorldLocation& GetTeleportDest() { return m_teleport_dest; }
 

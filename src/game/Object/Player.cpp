@@ -2500,6 +2500,7 @@ void Player::GiveLevel(uint32 level)
     SetLevel(level);
 
     UpdateSkillsForLevel();
+    learnSkillRewardedSpells();
 
     // save base values (bonuses already included in stored stats
     for (int i = STAT_STRENGTH; i < MAX_STATS; ++i)
@@ -5886,8 +5887,6 @@ void Player::_LoadSkills(QueryResult* result)
 
             mSkillStatus.insert(SkillStatusMap::value_type(skill, SkillStatusData(count, SKILL_UNCHANGED)));
 
-            learnSkillRewardedSpells(skill, value);
-
             ++count;
 
             if (count >= PLAYER_MAX_SKILLS)                 // client limit
@@ -5912,6 +5911,10 @@ void Player::_LoadSkills(QueryResult* result)
         SetUInt16Value(PLAYER_SKILL_MODIFIER_0 + field, offset, 0);
         SetUInt16Value(PLAYER_SKILL_TALENT_0 + field, offset, 0);
     }
+
+    // only after all skills are loaded: a learned spell can add a skill, which
+    // must not take the place of a loaded one
+    learnSkillRewardedSpells();
 
     // special settings
     if (getClass() == CLASS_DEATH_KNIGHT)
