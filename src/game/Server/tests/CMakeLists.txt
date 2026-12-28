@@ -37,6 +37,12 @@ target_include_directories(mop_framing_test PRIVATE
 set_target_properties(mop_framing_test PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
 add_test(NAME mop_framing COMMAND mop_framing_test)
 
+# proto alone: proto::ClientConnection knows nothing of the game.
+add_executable(mop_send_order_test mop_send_order_test.cpp)
+set_target_properties(mop_send_order_test PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+target_link_libraries(mop_send_order_test PRIVATE proto Threads::Threads)
+add_test(NAME mop_send_order COMMAND mop_send_order_test)
+
 add_executable(script_action_fault_key_test script_action_fault_key_test.cpp)
 target_include_directories(script_action_fault_key_test PRIVATE
     ${CMAKE_SOURCE_DIR}/src/game/WorldHandlers)

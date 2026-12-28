@@ -64,8 +64,8 @@ namespace proto
      *
      * Threading: the transport calls onConnect()/onData()/onClose() on a network
      * thread, one connection at a time. SendPacket() may be called from any
-     * thread (the world thread does, once wired), so header encryption is
-     * serialised under m_cryptSendLock.
+     * thread (the world thread and the map threads do), so encrypting a header
+     * and queueing its packet are one step under m_cryptSendLock.
      */
     class ClientConnection : public net::ISession, public IClientLink
     {
@@ -181,7 +181,7 @@ namespace proto
             MopHs::ConnectionState m_connState;
 
             AuthCrypt  m_crypt;
-            std::mutex m_cryptSendLock; ///< serialises header encryption on send
+            std::mutex m_cryptSendLock; ///< packets are queued in the order their headers are encrypted
 
             /// Server half of the authentication nonce (WorldSocket's m_Seed),
             /// drawn from the OpenSSL RNG via MopHs::BuildAuthChallengePayload.
