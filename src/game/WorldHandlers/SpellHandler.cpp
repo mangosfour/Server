@@ -851,12 +851,6 @@ void WorldSession::HandleSpellClick(WorldPacket& recv_data)
     recv_data.ReadGuidMask<1, 2>(guid);
     recv_data.ReadGuidBytes<6, 1, 5, 4, 7, 2, 3, 0>(guid);
 
-    // client prevent click and set different icon at combat state; however combat state is allowed for dungeons
-    if (_player->IsInCombat() && !_player->GetMap()->IsDungeon())
-    {
-        return;
-    }
-
     Creature* unit = _player->GetMap()->GetAnyTypeCreature(guid);
     if (!unit || unit->IsInCombat())                        // client prevent click and set different icon at combat state
     {

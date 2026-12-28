@@ -675,7 +675,7 @@ SpellCastResult Spell::CheckCast(bool strict)
                                     if (i_spellST->type == SPELL_TARGET_TYPE_DEAD && ((Creature*)pTarget)->IsCorpse())
                                     {
                                         // always use spellMaxRange, in case GetLastRange returned different in a previous pass
-                                        if (pTarget->IsWithinDistInMap(m_caster, GetSpellMaxRange(srange)))
+                                        if (m_caster->IsInMap(pTarget) && m_caster->GetCombatDistance(pTarget, false) <= GetSpellMaxRange(srange))
                                         {
                                             targetExplicit = (Creature*)pTarget;
                                         }
@@ -683,7 +683,7 @@ SpellCastResult Spell::CheckCast(bool strict)
                                     else if (i_spellST->type == SPELL_TARGET_TYPE_CREATURE && pTarget->IsAlive())
                                     {
                                         // always use spellMaxRange, in case GetLastRange returned different in a previous pass
-                                        if (pTarget->IsWithinDistInMap(m_caster, GetSpellMaxRange(srange)))
+                                        if (m_caster->IsInMap(pTarget) && m_caster->GetCombatDistance(pTarget, false) <= GetSpellMaxRange(srange))
                                         {
                                             targetExplicit = (Creature*)pTarget;
                                         }
