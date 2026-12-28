@@ -82,44 +82,49 @@ uint32 Unit::CalcArmorReducedDamage(Unit* pVictim, const uint32 damage)
     // Ignore enemy armor by SPELL_AURA_MOD_TARGET_RESISTANCE aura
     armor += GetTotalAuraModifierByMiscMask(SPELL_AURA_MOD_TARGET_RESISTANCE, SPELL_SCHOOL_MASK_NORMAL);
 
-    // Apply Player CR_ARMOR_PENETRATION rating and percent talents
-    if (GetTypeId() == TYPEID_PLAYER)
+    // Armor the attacker ignores by his own aura (Tiger Power)
+    int32 ignoredPct = GetTotalAuraModifier(SPELL_AURA_MOD_IGNORE_TARGET_ARMOR_PCT);
+
+    // and by his aura on the victim (Colossus Smash, Find Weakness). It is less against players, by how much
+    // is not in the client data: half is an assumption.
+    AuraList const& bypassAuras = pVictim->GetAurasByType(SPELL_AURA_MOD_IGNORE_ARMOR_PCT);
+    for (AuraList::const_iterator itr = bypassAuras.begin(); itr != bypassAuras.end(); ++itr)
     {
-        float maxArmorPen = 400 + 85 * pVictim->getLevel();
-        if (getLevel() > 59)
+        if ((*itr)->GetCasterGuid() == GetObjectGuid())
         {
-            maxArmorPen += 4.5f * 85 * (pVictim->getLevel() - 59);
+            int32 amount = (*itr)->GetModifier()->m_amount;
+            ignoredPct += pVictim->GetTypeId() == TYPEID_PLAYER ? amount / 2 : amount;
         }
-        // Cap ignored armor to this value
-        maxArmorPen = std::min(((armor + maxArmorPen) / 3), armor);
-        // Also, armor penetration is limited to 100% since 3.1.2, before greater values did
-        // continue to give benefit for targets with more armor than the above cap
-        float armorPenPct = std::min(100.f, ((Player*)this)->GetArmorPenetrationPct());
-        armor -= maxArmorPen * armorPenPct / 100.0f;
     }
+
+    armor *= (100 - std::min(std::max(ignoredPct, 0), 100)) / 100.0f;
 
     if (armor < 0.0f)
     {
         armor = 0.0f;
     }
 
-    float levelModifier = (float)getLevel();
-    if (levelModifier > 59)
+    // Armor that halves the damage, by the attacker's level: it rises faster with each expansion since 60
+    float const level = float(getLevel());
+    float halfArmor;
+    if (level > 85)
     {
-        levelModifier = levelModifier + (4.5f * (levelModifier - 59));
+        halfArmor = 4037.5f * level - 317117.5f;
+    }
+    else if (level > 80)
+    {
+        halfArmor = 2167.5f * level - 158167.5f;
+    }
+    else if (level > 59)
+    {
+        halfArmor = 467.5f * level - 22167.5f;
+    }
+    else
+    {
+        halfArmor = 85.0f * level + 400.0f;
     }
 
-    float tmpvalue = 0.1f * armor / (8.5f * levelModifier + 40);
-    tmpvalue = tmpvalue / (1.0f + tmpvalue);
-
-    if (tmpvalue < 0.0f)
-    {
-        tmpvalue = 0.0f;
-    }
-    if (tmpvalue > 0.75f)
-    {
-        tmpvalue = 0.75f;
-    }
+    float const tmpvalue = std::min(armor / (armor + halfArmor), 0.75f);
 
     newdamage = uint32(damage - (damage * tmpvalue));
 

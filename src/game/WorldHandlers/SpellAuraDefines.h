@@ -429,7 +429,7 @@ enum AuraType
     SPELL_AURA_277 = 277,                                   // SPELL_AURA_MOD_MAX_AFFECTED_TARGETS
     SPELL_AURA_MOD_DISARM_RANGED = 278,
     SPELL_AURA_MIRROR_NAME = 279,
-    SPELL_AURA_280 = 280,                                   // old SPELL_AURA_MOD_TARGET_ARMOR_PCT
+    SPELL_AURA_MOD_IGNORE_TARGET_ARMOR_PCT = 280,           // Tiger Power
     SPELL_AURA_MOD_HONOR_GAIN = 281,
     SPELL_AURA_MOD_BASE_HEALTH_PCT = 282,
     SPELL_AURA_MOD_HEALING_RECEIVED = 283,                  // Possibly only for some spell family class spells
