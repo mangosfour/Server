@@ -214,82 +214,73 @@ float Player::GetMeleeCritFromAgility()
 }
 
 /**
+ * @brief Gets how much of a main stat gives 1% of dodge or parry, for the classes that profit from it.
+ *
+ * Blizzard stated 951.158596 for level 90. The client has no table for the other levels, so these follow
+ * the curve of the agility that monks and druids need for 1% critical strike chance.
+ *
+ * @param level The level of the player.
+ * @return The amount of strength or agility for 1%.
+ */
+static float GetStatForAvoidancePercent(uint32 level)
+{
+    float const statAtMaxLevel = 951.158596f;
+    uint32 const column = (CLASS_MONK - 1) * GT_MAX_LEVEL;
+
+    GtChanceToMeleeCritEntry const* current = sGtChanceToMeleeCritStore.LookupEntry(column + std::min<uint32>(level, GT_MAX_LEVEL) - 1);
+    GtChanceToMeleeCritEntry const* highest = sGtChanceToMeleeCritStore.LookupEntry(column + DEFAULT_MAX_LEVEL - 1);
+    if (!current || !highest || current->Data <= 0.0f || highest->Data <= 0.0f)
+    {
+        return statAtMaxLevel;
+    }
+
+    return statAtMaxLevel * current->Data / highest->Data;
+}
+
+/// What the classes that do not profit from a stat need for 1% of dodge or parry.
+static float const UNRELATED_STAT_FOR_AVOIDANCE_PERCENT = 10000.0f;
+
+/**
  * @brief Calculates dodge chance gained from agility.
+ *
+ * @param diminishing The part from bonus agility is added here.
+ * @param nondiminishing The part from base agility is added here.
  */
 void Player::GetDodgeFromAgility(float& diminishing, float& nondiminishing)
 {
-    // 4.2.0: these classes no longer receive dodge from agility and have 5% base
-    if (getClass() == CLASS_WARRIOR || getClass() == CLASS_PALADIN || getClass() == CLASS_DEATH_KNIGHT)
+    float agilityForPercent = UNRELATED_STAT_FOR_AVOIDANCE_PERCENT;
+    if (getClass() == CLASS_MONK || getClass() == CLASS_DRUID)
     {
-        nondiminishing += 5.0f;
-        return;
-    }
-
-    // Table for base dodge values
-    const float dodge_base[MAX_CLASSES] =
-    {
-        0.036640f, // Warrior
-        0.034943f, // Paladin
-        -0.040873f, // Hunter
-        0.020957f, // Rogue
-        0.034178f, // Priest
-        0.036640f, // DK
-        0.021080f, // Shaman
-        0.036587f, // Mage
-        0.024211f, // Warlock
-        0.056097f, // Monk
-        0.056097f  // Druid
-    };
-    // Crit/agility to dodge/agility coefficient multipliers; 3.2.0 increased required agility by 15%
-    const float crit_to_dodge[MAX_CLASSES] =
-    {
-        0.85f / 1.15f,  // Warrior
-        1.00f / 1.15f,  // Paladin
-        1.11f / 1.15f,  // Hunter
-        2.00f / 1.15f,  // Rogue
-        1.00f / 1.15f,  // Priest
-        0.85f / 1.15f,  // DK
-        1.60f / 1.15f,  // Shaman
-        1.00f / 1.15f,  // Mage
-        0.97f / 1.15f,  // Warlock (?)
-        2.00f / 1.15f,  // Monk
-        2.00f / 1.15f   // Druid
-    };
-
-    uint32 level = getLevel();
-    uint32 pclass = getClass();
-
-    if (level > GT_MAX_LEVEL) level = GT_MAX_LEVEL;
-
-    // Dodge per agility is proportional to crit per agility, which is available from DBC files
-    GtChanceToMeleeCritEntry  const* dodgeRatio = sGtChanceToMeleeCritStore.LookupEntry((pclass - 1) * GT_MAX_LEVEL + level - 1);
-    if (dodgeRatio == NULL || dodgeRatio->Data <= 0.0f || pclass > MAX_CLASSES)
-    {
-        return;
+        agilityForPercent = GetStatForAvoidancePercent(getLevel());
     }
 
     // TODO: research if talents/effects that increase total agility by x% should increase non-diminishing part
     float base_agility = GetCreateStat(STAT_AGILITY) * m_auraModifiersGroup[UNIT_MOD_STAT_START + STAT_AGILITY][BASE_PCT];
     float bonus_agility = GetStat(STAT_AGILITY) - base_agility;
     // calculate diminishing (green in char screen) and non-diminishing (white) contribution
-    // in 5.x the ratio is the agility needed for 1%
-    diminishing += bonus_agility / dodgeRatio->Data * crit_to_dodge[pclass - 1];
-    nondiminishing += 100.0f * dodge_base[pclass - 1] + base_agility / dodgeRatio->Data * crit_to_dodge[pclass - 1];
+    diminishing += bonus_agility / agilityForPercent;
+    nondiminishing += base_agility / agilityForPercent;
 }
 
+/**
+ * @brief Calculates parry chance gained from strength.
+ *
+ * @param diminishing The part from bonus strength is added here.
+ * @param nondiminishing The part from base strength is added here.
+ */
 void Player::GetParryFromStrength(float& diminishing, float& nondiminishing)
 {
-    // other classes than these do not receive parry bonus from strength
-    if (getClass() != CLASS_WARRIOR && getClass() != CLASS_PALADIN && getClass() != CLASS_DEATH_KNIGHT)
+    float strengthForPercent = UNRELATED_STAT_FOR_AVOIDANCE_PERCENT;
+    if (getClass() == CLASS_WARRIOR || getClass() == CLASS_PALADIN || getClass() == CLASS_DEATH_KNIGHT)
     {
-        return;
+        strengthForPercent = GetStatForAvoidancePercent(getLevel());
     }
 
     float base_strength = GetCreateStat(STAT_STRENGTH) * m_auraModifiersGroup[UNIT_MOD_STAT_START + STAT_STRENGTH][BASE_PCT];
     float bonus_strength = GetStat(STAT_STRENGTH) - base_strength;
     // calculate diminishing (green in char screen) and non-diminishing (white) contribution
-    diminishing += bonus_strength * GetRatingMultiplier(CR_PARRY) * 0.27f;
-    nondiminishing += base_strength * GetRatingMultiplier(CR_PARRY) * 0.27f;
+    diminishing += bonus_strength / strengthForPercent;
+    nondiminishing += base_strength / strengthForPercent;
 }
 
 /**
