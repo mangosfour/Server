@@ -103,6 +103,11 @@ uint32 GetSpellCastTimeForBonus(SpellEntry const* spellProto, DamageEffectType d
  */
 float CalculateDefaultCoefficient(SpellEntry const* spellProto, DamageEffectType const damagetype);
 
+/**
+ * Returns the share of the spell power that SpellEffect.dbc gives the direct or periodic part of a spell.
+ */
+float GetSpellPowerCoefficient(SpellEntry const* spellProto, DamageEffectType damagetype);
+
 inline float GetSpellMinRange(SpellRangeEntry const* range, bool friendly = false)
 {
     if (!range)
@@ -789,6 +794,21 @@ inline Mechanics GetEffectMechanic(SpellEntry const* spellInfo, SpellEffectIndex
         return Mechanics(spellCategory->Mechanic);
     }
     return MECHANIC_NONE;
+}
+
+/// True if the direct damage of the spell makes the target bleed, which armour does not reduce.
+inline bool IsDirectBleedSpell(SpellEntry const* spellInfo)
+{
+    for (int i = 0; i < MAX_EFFECT_INDEX; ++i)
+    {
+        SpellEffectEntry const* effectEntry = spellInfo->GetSpellEffect(SpellEffectIndex(i));
+        if (effectEntry && effectEntry->Effect == SPELL_EFFECT_SCHOOL_DAMAGE &&
+            GetEffectMechanic(spellInfo, SpellEffectIndex(i)) == MECHANIC_BLEED)
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 inline uint32 GetDispellMask(DispelType dispel)

@@ -561,6 +561,8 @@ void Aura::HandlePeriodicDamage(bool apply, bool Real)
 
         if (m_modifier.m_auraname == SPELL_AURA_PERIODIC_DAMAGE)
         {
+            m_modifier.m_amount = caster->ApplyClassSpellFormula(target, spellProto, m_modifier.m_amount);
+
             // SpellDamageBonusDone for magic spells
             uint32 dmgClass = spellProto->GetDmgClass();
             if (dmgClass == SPELL_DAMAGE_CLASS_NONE || dmgClass == SPELL_DAMAGE_CLASS_MAGIC)

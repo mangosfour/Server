@@ -703,60 +703,26 @@ void Aura::HandleSchoolAbsorb(bool apply, bool Real)
         // prevent double apply bonuses
         if (target->GetTypeId() != TYPEID_PLAYER || !((Player*)target)->GetSession()->PlayerLoading())
         {
-            float DoneActualBenefit = 0.0f;
-            switch(spellProto->GetSpellFamilyName())
-            {
-                case SPELLFAMILY_GENERIC:
-                    // Stoicism
-                    if (spellProto->ID == 70845)
-                    {
-                        DoneActualBenefit = caster->GetMaxHealth() * 0.20f;
-                    }
-                    break;
-                case SPELLFAMILY_PRIEST:
-                    // Power Word: Shield
-                    if (classOptions && classOptions->SpellFamilyFlags & UI64LIT(0x0000000000000001))
-                    {
-                        //+80.68% from +spell bonus
-                        DoneActualBenefit = caster->SpellBaseHealingBonusDone(GetSpellSchoolMask(spellProto)) * 0.8068f;
-                        // Borrowed Time
-                        Unit::AuraList const& borrowedTime = caster->GetAurasByType(SPELL_AURA_DUMMY);
-                        for (Unit::AuraList::const_iterator itr = borrowedTime.begin(); itr != borrowedTime.end(); ++itr)
-                        {
-                            SpellEntry const* i_spell = (*itr)->GetSpellProto();
-                            if (i_spell->GetSpellFamilyName()==SPELLFAMILY_PRIEST && i_spell->GetSpellIconID() == 2899 && i_spell->GetEffectMiscValue((*itr)->GetEffIndex()) == 24)
-                            {
-                                DoneActualBenefit += DoneActualBenefit * (*itr)->GetModifier()->m_amount / 100;
-                                break;
-                            }
-                        }
-                    }
+            int32 spellPower = std::max(caster->SpellBaseHealingBonusDone(GetSpellSchoolMask(spellProto)), 0);
+            float DoneActualBenefit = m_spellEffect->EffectBonusCoefficient * spellPower;
 
+            // these shares are only in the tooltips
+            switch (spellProto->ID)
+            {
+                case 17:                                    // Power Word: Shield
+                    DoneActualBenefit = spellPower * 1.871f;
                     break;
-                case SPELLFAMILY_MAGE:
-                    // Frost Ward, Fire Ward
-                    if (spellProto->IsFitToFamilyMask(UI64LIT(0x0000000000000108)))
-                        //+10% from +spell bonus
-                        DoneActualBenefit = caster->SpellBaseDamageBonusDone(GetSpellSchoolMask(spellProto)) * 0.1f;
-                    // Ice Barrier
-                    else if (spellProto->IsFitToFamilyMask(UI64LIT(0x0000000100000000)))
-                        //+80.67% from +spell bonus
-                        DoneActualBenefit = caster->SpellBaseDamageBonusDone(GetSpellSchoolMask(spellProto)) * 0.8067f;
+                case 11426:                                 // Ice Barrier
+                    DoneActualBenefit = std::max(caster->SpellBaseDamageBonusDone(SPELL_SCHOOL_MASK_FROST), 0) * 3.3f;
                     break;
-                case SPELLFAMILY_WARLOCK:
-                    // Shadow Ward
-                    if (spellProto->IsFitToFamilyMask(UI64LIT(0x0000000000000000), 0x00000040))
-                        //+30% from +spell bonus
-                        DoneActualBenefit = caster->SpellBaseDamageBonusDone(GetSpellSchoolMask(spellProto)) * 0.30f;
+                case 65148:                                 // Sacred Shield
+                    DoneActualBenefit = spellPower * 0.819f;
                     break;
-                case SPELLFAMILY_PALADIN:
-                    // Sacred Shield
-                    // (check not strictly needed, only Sacred Shield has SPELL_AURA_SCHOOL_ABSORB in SPELLFAMILY_PALADIN at this time)
-                    if (spellProto->IsFitToFamilyMask(UI64LIT(0x0008000000000000)))
-                    {
-                        // +75% from spell power
-                        DoneActualBenefit = caster->SpellBaseHealingBonusDone(GetSpellSchoolMask(spellProto)) * 0.75f;
-                    }
+                case 70845:                                 // Stoicism
+                    DoneActualBenefit = caster->GetMaxHealth() * 0.20f;
+                    break;
+                case 115295:                                // Guard
+                    DoneActualBenefit = caster->GetTotalAttackPowerValue(BASE_ATTACK) * 1.971f;
                     break;
                 default:
                     break;

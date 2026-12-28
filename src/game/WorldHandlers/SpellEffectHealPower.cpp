@@ -295,21 +295,10 @@ void Spell::EffectHeal(SpellEffectEntry const* /*effect*/)
             return;
         }
 
-        int32 addhealth = damage;
+        int32 addhealth = caster->ApplyClassSpellFormula(unitTarget, m_spellInfo, damage);
 
-        // Seal of Light proc
-        if (m_spellInfo->ID == 20167)
-        {
-            float ap = caster->GetTotalAttackPowerValue(BASE_ATTACK);
-            int32 holy = caster->SpellBaseHealingBonusDone(GetSpellSchoolMask(m_spellInfo));
-            if (holy < 0)
-            {
-                holy = 0;
-            }
-            addhealth += int32(ap * 0.15) + int32(holy * 15 / 100);
-        }
         // Vessel of the Naaru (Vial of the Sunwell trinket)
-        else if (m_spellInfo->ID == 45064)
+        if (m_spellInfo->ID == 45064)
         {
             // Amount of heal - depends from stacked Holy Energy
             int damageAmount = 0;

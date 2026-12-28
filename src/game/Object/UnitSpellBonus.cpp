@@ -78,9 +78,8 @@
  * @param ap_benefit additional melee attackpower benefit from auras
  * @param damagetype what kind of damage
  * @param donePart calculate for done or taken
- * @param defCoeffMod default coefficient for additional scaling (i.e. normal player healing SCALE_SPELLPOWER_HEALING)
  */
-int32 Unit::SpellBonusWithCoeffs(SpellEntry const* spellProto, int32 total, int32 benefit, int32 ap_benefit,  DamageEffectType damagetype, bool donePart, float defCoeffMod)
+int32 Unit::SpellBonusWithCoeffs(SpellEntry const* spellProto, int32 total, int32 benefit, int32 ap_benefit,  DamageEffectType damagetype, bool donePart)
 {
     // Distribute Damage over multiple effects, reduce by AoE
     float coeff = 1.0f;
@@ -93,14 +92,14 @@ int32 Unit::SpellBonusWithCoeffs(SpellEntry const* spellProto, int32 total, int3
     // Check for table values
     else if (SpellBonusEntry const* bonus = sSpellMgr.GetSpellBonusData(spellProto->ID))
     {
-        coeff = damagetype == DOT ? bonus->dot_damage : bonus->direct_damage;
-        float ap_bonus = damagetype == DOT ? bonus->ap_dot_bonus : bonus->ap_bonus;
-
-        // a negative value in the table means that the bonus is not set
-        if (coeff < 0.0f)
+        // the client data comes first, the table serves the spells without a value there
+        coeff = GetSpellPowerCoefficient(spellProto, damagetype);
+        if (coeff <= 0.0f)
         {
-            coeff = CalculateDefaultCoefficient(spellProto, damagetype) * defCoeffMod;
+            // a negative value in the table means that the bonus is not set
+            coeff = std::max(damagetype == DOT ? bonus->dot_damage : bonus->direct_damage, 0.0f);
         }
+        float ap_bonus = damagetype == DOT ? bonus->ap_dot_bonus : bonus->ap_bonus;
 
         // apply ap bonus at done part calculation only (it flat total mod so common with taken)
         if (donePart && ap_bonus > 0.0f)
@@ -120,7 +119,7 @@ int32 Unit::SpellBonusWithCoeffs(SpellEntry const* spellProto, int32 total, int3
     // Default calculation
     else if (benefit)
     {
-        coeff = CalculateDefaultCoefficient(spellProto, damagetype) * defCoeffMod;
+        coeff = GetSpellPowerCoefficient(spellProto, damagetype);
     }
 
     if (benefit)
@@ -140,6 +139,149 @@ int32 Unit::SpellBonusWithCoeffs(SpellEntry const* spellProto, int32 total, int3
 
     return total;
 };
+
+/**
+ * Works out the damage of a monk's strike before armour and percent bonuses.
+ *
+ * The tooltips of these spells state it as a multiple of the weapon damage per second plus attack power.
+ * They also count the bonus of the stance, which is an aura here.
+ *
+ * @param multiplier the multiple that the tooltip names
+ * @param isSpinningKick these strikes have a formula of their own for Brewmasters
+ */
+float Unit::CalculateMonkStrikeDamage(float multiplier, bool isSpinningKick) const
+{
+    enum
+    {
+        SPELL_MONK_VENGEANCE  = 120267,                     // known by Brewmasters
+        SPELL_MONK_DUAL_WIELD = 124146,
+    };
+
+    Player const* player = GetTypeId() == TYPEID_PLAYER ? (Player const*)this : NULL;
+    bool isBrewmaster = player && player->HasSpell(SPELL_MONK_VENGEANCE);
+    Item const* weapon = player ? player->GetWeaponForAttack(BASE_ATTACK, true, true) : NULL;
+    bool hasTwoHander = weapon && weapon->GetProto()->InventoryType == INVTYPE_2HWEAPON;
+
+    float weaponPart = 0.0f;
+    if (uint32 attackTime = GetAttackTime(BASE_ATTACK))
+    {
+        weaponPart = frand(GetWeaponDamageRange(BASE_ATTACK, MINDAMAGE), GetWeaponDamageRange(BASE_ATTACK, MAXDAMAGE)) *
+                     IN_MILLISECONDS / attackTime;
+    }
+
+    if (!hasTwoHander)
+    {
+        float offhandPart = weaponPart / 2;
+        if (player && player->HasSpell(SPELL_MONK_DUAL_WIELD))
+        {
+            uint32 attackTime = GetAttackTime(OFF_ATTACK);
+            offhandPart = attackTime ? frand(GetWeaponDamageRange(OFF_ATTACK, MINDAMAGE), GetWeaponDamageRange(OFF_ATTACK, MAXDAMAGE)) *
+                          IN_MILLISECONDS / attackTime / 2 : 0.0f;
+        }
+        weaponPart = (weaponPart + offhandPart) * 0.898882275f;
+    }
+
+    float attackPowerPart = GetTotalAttackPowerValue(BASE_ATTACK) / 14.0f;
+    if (isSpinningKick && isBrewmaster)
+    {
+        weaponPart *= 0.4f;
+        attackPowerPart = GetTotalAttackPowerValue(BASE_ATTACK) / 11.0f;
+    }
+
+    return multiplier * (weaponPart + attackPowerPart);
+}
+
+/**
+ * Adds what only the tooltip of a class spell says about its value: combo points, attack power, weapon damage.
+ *
+ * Plain shares of the attack power are in the table `spell_bonus_data`.
+ *
+ * @param target the unit that is hit
+ * @param spellProto the spell
+ * @param value the value of the spell effect
+ * @return the value with the formula of the spell applied
+ */
+int32 Unit::ApplyClassSpellFormula(Unit const* target, SpellEntry const* spellProto, int32 value) const
+{
+    float attackPower = GetTotalAttackPowerValue(BASE_ATTACK);
+
+    uint8 comboPoints = 0;
+    if (GetTypeId() == TYPEID_PLAYER)
+    {
+        Player const* player = (Player const*)this;
+        if (player->GetComboTargetGuid() == target->GetObjectGuid() ||
+            spellProto->HasAttribute(SPELL_ATTR_EX8_IGNORE_TARGET_FOR_COMBO_POINTS))
+        {
+            comboPoints = std::min<uint8>(player->GetComboPoints(), 5);
+        }
+    }
+
+    switch (spellProto->ID)
+    {
+        // Rogue
+        case 1943:                                          // Rupture, each tick
+        {
+            static float const attackPowerShare[6] = { 0.0f, 0.025f, 0.04f, 0.05f, 0.056f, 0.062f };
+            return value + int32(attackPower * attackPowerShare[comboPoints]);
+        }
+        case 2098:                                          // Eviscerate
+            return value + int32(attackPower * 0.18f * comboPoints);
+        case 26679:                                         // Deadly Throw
+            return value + int32(attackPower * 0.12f * comboPoints);
+        case 32645:                                         // Envenom
+            return int32((value + attackPower * 0.112f) * comboPoints);
+        case 121411:                                        // Crimson Tempest
+            return value + int32(attackPower * 0.0275f * comboPoints);
+        // Druid
+        case 1079:                                          // Rip, each tick
+            return value + int32(attackPower * 0.0484f * comboPoints);
+        case 22568:                                         // Ferocious Bite
+            return value + int32(attackPower * 0.196f * comboPoints);
+        // Warrior
+        case 23922:                                         // Shield Slam
+            return value + int32(attackPower * (0.35f + (getLevel() >= 80 ? 0.4f : 0.0f) + (getLevel() >= 85 ? 0.75f : 0.0f)));
+        case 46968:                                         // Shockwave
+            return value + int32(attackPower * spellProto->CalculateSimpleValue(EFFECT_INDEX_2) / 100.0f);
+        // Hunter's pets
+        case 16827:                                         // Claw
+        case 17253:                                         // Bite
+        case 49966:                                         // Smack
+        case 83381:                                         // Kill Command
+        {
+            Unit const* owner = GetOwner();
+            float ownerPower = owner ? owner->GetTotalAttackPowerValue(RANGED_ATTACK) : 0.0f;
+            return int32(1.5f * (value + ownerPower * (spellProto->ID == 83381 ? 0.938f : 0.168f)));
+        }
+        // Monk
+        case 100780:                                        // Jab, without a weapon
+        case 108557:                                        // Jab, with a staff
+        case 115687:                                        // Jab, with an axe
+        case 115693:                                        // Jab, with a mace
+        case 115695:                                        // Jab, with a sword
+        case 115698:                                        // Jab, with a polearm
+            return int32(CalculateMonkStrikeDamage(1.5f));
+        case 100784:                                        // Blackout Kick
+            return int32(CalculateMonkStrikeDamage(7.12f));
+        case 100787:                                        // Tiger Palm
+            return int32(CalculateMonkStrikeDamage(3.0f));
+        case 107270:                                        // Spinning Crane Kick
+            return int32(CalculateMonkStrikeDamage(1.75f, true));
+        case 107428:                                        // Rising Sun Kick
+            return int32(CalculateMonkStrikeDamage(14.4f * 0.89f));
+        case 115072:                                        // Expel Harm
+            return int32(CalculateMonkStrikeDamage(7.0f));
+        case 117418:                                        // Fists of Fury
+            return int32(CalculateMonkStrikeDamage(7.5f * 0.89f));
+        case 121253:                                        // Keg Smash
+            return int32(CalculateMonkStrikeDamage(10.0f));
+        case 123408:                                        // Spinning Fire Blossom
+            return int32(CalculateMonkStrikeDamage(2.1f));
+        case 148187:                                        // Rushing Jade Wind
+            return int32(CalculateMonkStrikeDamage(1.4f, true));
+        default:
+            return value;
+    }
+}
 
 /**
  * Calculates caster part of spell damage bonuses,
@@ -1241,7 +1383,7 @@ uint32 Unit::SpellHealingBonusDone(Unit* pVictim, SpellEntry const* spellProto, 
     int32 DoneAdvertisedBenefit  = SpellBaseHealingBonusDone(GetSpellSchoolMask(spellProto));
 
     // apply ap bonus and benefit affected by spell power implicit coeffs and spell level penalties
-    DoneTotal = SpellBonusWithCoeffs(spellProto, DoneTotal, DoneAdvertisedBenefit, 0, damagetype, true, SCALE_SPELLPOWER_HEALING);
+    DoneTotal = SpellBonusWithCoeffs(spellProto, DoneTotal, DoneAdvertisedBenefit, 0, damagetype, true);
 
     // use float as more appropriate for negative values and percent applying
     float heal = (healamount + DoneTotal * int32(stack)) * DoneTotalMod;
@@ -1291,7 +1433,7 @@ uint32 Unit::SpellHealingBonusTaken(Unit* pCaster, SpellEntry const* spellProto,
     int32 TakenAdvertisedBenefit = SpellBaseHealingBonusTaken(GetSpellSchoolMask(spellProto));
 
     // apply benefit affected by spell power implicit coeffs and spell level penalties
-    TakenTotal = pCaster->SpellBonusWithCoeffs(spellProto, TakenTotal, TakenAdvertisedBenefit, 0, damagetype, false, SCALE_SPELLPOWER_HEALING);
+    TakenTotal = pCaster->SpellBonusWithCoeffs(spellProto, TakenTotal, TakenAdvertisedBenefit, 0, damagetype, false);
 
     AuraList const& mHealingGet = GetAurasByType(SPELL_AURA_MOD_HEALING_RECEIVED);
     for (AuraList::const_iterator i = mHealingGet.begin(); i != mHealingGet.end(); ++i)
