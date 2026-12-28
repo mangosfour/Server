@@ -349,13 +349,6 @@ float Player::GetExpertiseDodgeOrParryReduction(WeaponAttackType attType) const
  */
 float Player::OCTRegenMPPerSpirit()
 {
-    // Only healers have regen bonus from spirit. Others regenerate by combat regen.
-    uint32 rolesMask = GetTalentTreeRolesMask(m_talentsPrimaryTree[m_activeSpec]);
-    if ((rolesMask & TALENT_ROLE_HEALER) == 0)
-    {
-        return 0.0f;
-    }
-
     uint32 level = getLevel();
     uint32 pclass = getClass();
 

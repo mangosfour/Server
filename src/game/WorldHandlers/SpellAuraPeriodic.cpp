@@ -1279,6 +1279,20 @@ void Aura::HandleAuraModRegenInterrupt(bool /*apply*/, bool Real)
 }
 
 /**
+ * @brief Refreshes the mana pool after a change of its base, as the caster specializations make it.
+ *
+ * @param apply Unused.
+ * @param Real True when processing the real aura state change.
+ */
+void Aura::HandleAuraModBaseManaPct(bool /*apply*/, bool Real)
+{
+    if (Real && GetTarget()->GetTypeId() == TYPEID_PLAYER)
+    {
+        ((Player*)GetTarget())->UpdateMaxPower(POWER_MANA);
+    }
+}
+
+/**
  * @brief Applies or removes melee and ranged critical strike bonuses.
  *
  * @param apply True to apply the modifier; false to remove it.

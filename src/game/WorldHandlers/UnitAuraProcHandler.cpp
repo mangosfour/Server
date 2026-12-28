@@ -452,6 +452,13 @@ pAuraProcHandler AuraProcHandler[TOTAL_AURAS] =
     &Unit::HandleNULLProc,                                  //410 0 spells in 5.1.0
     &Unit::HandleNULLProc,                                  //411 3 spells in 5.1.0
     &Unit::HandleNULLProc,                                  //412 2 spells in 5.1.0
+    &Unit::HandleNULLProc,                                  //413
+    &Unit::HandleNULLProc,                                  //414
+    &Unit::HandleNULLProc,                                  //415
+    &Unit::HandleNULLProc,                                  //416
+    &Unit::HandleNULLProc,                                  //417
+    &Unit::HandleNULLProc,                                  //418
+    &Unit::HandleNULLProc,                                  //419 SPELL_AURA_MOD_BASE_MANA_PCT
 };
 
 /**

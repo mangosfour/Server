@@ -5005,8 +5005,8 @@ class Player : public Unit
 
         float GetHealthBonusFromStamina();
 
-        // Get the mana bonus from intellect
-        float GetManaBonusFromIntellect();
+        // Intellect gives no mana in 5.x (used by Eluna)
+        float GetManaBonusFromIntellect() const { return 0.0f; }
 
         // Update the player's stats
         bool UpdateStats(Stats stat) override;
