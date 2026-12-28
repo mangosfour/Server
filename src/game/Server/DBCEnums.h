@@ -461,13 +461,6 @@ enum MountFlags
     MOUNT_FLAG_CAN_SWIM             = 0x8,                  // client checks MOVEMENTFLAG_SWIMMING
 };
 
-enum TalentTreeRole
-{
-    TALENT_ROLE_TANK    = 0x2,
-    TALENT_ROLE_HEALER  = 0x4,
-    TALENT_ROLE_DPS     = 0x8,
-};
-
 #define MAX_MASTERY_SPELLS 2
 
 enum TotemCategoryType

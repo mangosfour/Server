@@ -258,30 +258,13 @@ bool Player::addSpell(uint32 spell_id, bool active, bool learning, bool dependen
             }
     }
 
-    TalentSpellPos const* talentPos = GetTalentSpellPos(spell_id);
+    TalentEntry const* talentInfo = GetOwnTalentBySpell(spell_id);
 
     if (!disabled_case) // skip new spell adding if spell already known (disabled spells case)
     {
-        // talent: unlearn all other talent ranks (high and low)
-        if (talentPos)
-        {
-            if (TalentEntry const* talentInfo = sTalentStore.LookupEntry(talentPos->talent_id))
-            {
-                for (int i = 0; i < MAX_TALENT_RANK; ++i)
-                {
-                    // skip learning spell and no rank spell case
-                    uint32 rankSpellId = talentInfo->RankID[i];
-                    if (!rankSpellId || rankSpellId == spell_id)
-                    {
-                        continue;
-                    }
-
-                    removeSpell(rankSpellId, false, false);
-                }
-            }
-        }
         // non talent spell: learn low ranks (recursive call)
-        else if (uint32 prev_spell = sSpellMgr.GetPrevSpellInChain(spell_id))
+        uint32 prev_spell = talentInfo ? 0 : sSpellMgr.GetPrevSpellInChain(spell_id);
+        if (prev_spell)
         {
             if (!IsInWorld() || disabled)                   // at spells loading, no output, but allow save
             {
@@ -366,34 +349,22 @@ bool Player::addSpell(uint32 spell_id, bool active, bool learning, bool dependen
         }
     }
 
-    if (talentPos)
+    if (talentInfo)
     {
         // update talent map
-        PlayerTalentMap::iterator iter = m_talents[m_activeSpec].find(talentPos->talent_id);
-        if (iter != m_talents[m_activeSpec].end())
-        {
-            // check if ranks different or removed
-            if ((*iter).second.state == PLAYERSPELL_REMOVED || talentPos->rank != (*iter).second.currentRank)
-            {
-                (*iter).second.currentRank = talentPos->rank;
-
-                if ((*iter).second.state != PLAYERSPELL_NEW)
-                {
-                    (*iter).second.state = PLAYERSPELL_CHANGED;
-                }
-            }
-        }
-        else
+        PlayerTalentMap::iterator iter = m_talents[m_activeSpec].find(talentInfo->TalentID);
+        if (iter == m_talents[m_activeSpec].end())
         {
             PlayerTalent talent;
-            talent.currentRank = talentPos->rank;
-            talent.talentEntry = sTalentStore.LookupEntry(talentPos->talent_id);
+            talent.talentEntry = talentInfo;
             talent.state       = IsInWorld() ? PLAYERSPELL_NEW : PLAYERSPELL_UNCHANGED;
-            m_talents[m_activeSpec][talentPos->talent_id] = talent;
+            m_talents[m_activeSpec][talentInfo->TalentID] = talent;
+        }
+        else if (iter->second.state == PLAYERSPELL_REMOVED)
+        {
+            iter->second.state = PLAYERSPELL_CHANGED;
         }
 
-        // update used talent points count
-        m_usedTalentCount += GetTalentSpellCost(talentPos);
         UpdateFreeTalentPoints(false);
     }
 
@@ -408,7 +379,7 @@ bool Player::addSpell(uint32 spell_id, bool active, bool learning, bool dependen
 
     // cast talents with SPELL_EFFECT_LEARN_SPELL (other dependent spells will learned later as not auto-learned)
     // note: all spells with SPELL_EFFECT_LEARN_SPELL isn't passive
-    if (talentPos && IsSpellHaveEffect(spellInfo, SPELL_EFFECT_LEARN_SPELL))
+    if (talentInfo && IsSpellHaveEffect(spellInfo, SPELL_EFFECT_LEARN_SPELL))
     {
         // ignore stance requirement for talent learn spell (stance set for spell only for client spell description show)
         CastSpell(this, spell_id, true);
@@ -558,8 +529,9 @@ bool Player::IsNeedCastPassiveLikeSpellAtLearn(SpellEntry const* spellInfo) cons
  *
  * @param spell_id The spell identifier to learn.
  * @param dependent True if the spell is being learned as a dependency.
+ * @param suppressMessage True to keep the client from announcing the spell.
  */
-void Player::learnSpell(uint32 spell_id, bool dependent)
+void Player::learnSpell(uint32 spell_id, bool dependent, bool suppressMessage)
 {
     PlayerSpellMap::iterator itr = m_spells.find(spell_id);
 
@@ -572,7 +544,7 @@ void Player::learnSpell(uint32 spell_id, bool dependent)
     if (learning && IsInWorld())
     {
         WorldPacket data;
-        MopSpellPackets::BuildLearnedSpell(data, spell_id, false);
+        MopSpellPackets::BuildLearnedSpell(data, spell_id, suppressMessage);
         GetSession()->SendPacket(&data);
     }
 
@@ -620,7 +592,7 @@ void Player::removeSpell(uint32 spell_id, bool disabled, bool learn_low_rank, bo
     // unlearn non talent higher ranks (recursive)
     SpellChainMapNext const& nextMap = sSpellMgr.GetSpellChainNext();
     for (SpellChainMapNext::const_iterator itr2 = nextMap.lower_bound(spell_id); itr2 != nextMap.upper_bound(spell_id); ++itr2)
-        if (HasSpell(itr2->second) && !GetTalentSpellPos(itr2->second))
+        if (HasSpell(itr2->second) && !GetOwnTalentBySpell(itr2->second))
         {
             removeSpell(itr2->second, disabled, false);
         }
@@ -664,37 +636,21 @@ void Player::removeSpell(uint32 spell_id, bool disabled, bool learn_low_rank, bo
             RemovePetAura(petSpell);
         }
 
-    TalentSpellPos const* talentPos = GetTalentSpellPos(spell_id);
-    if (talentPos)
+    TalentEntry const* talentInfo = GetOwnTalentBySpell(spell_id);
+    if (talentInfo)
     {
         // update talent map
-        PlayerTalentMap::iterator iter = m_talents[m_activeSpec].find(talentPos->talent_id);
+        PlayerTalentMap::iterator iter = m_talents[m_activeSpec].find(talentInfo->TalentID);
         if (iter != m_talents[m_activeSpec].end())
         {
-            if ((*iter).second.state != PLAYERSPELL_NEW)
+            if (iter->second.state != PLAYERSPELL_NEW)
             {
-                (*iter).second.state = PLAYERSPELL_REMOVED;
+                iter->second.state = PLAYERSPELL_REMOVED;
             }
             else
             {
                 m_talents[m_activeSpec].erase(iter);
             }
-        }
-        else
-        {
-            sLog.outError("removeSpell: Player (GUID: %u) has talent spell (id: %u) but doesn't have talent", GetGUIDLow(), spell_id);
-        }
-
-        // free talent points
-        uint32 talentCosts = GetTalentSpellCost(talentPos);
-
-        if (talentCosts < m_usedTalentCount)
-        {
-            m_usedTalentCount -= talentCosts;
-        }
-        else
-        {
-            m_usedTalentCount = 0;
         }
 
         UpdateFreeTalentPoints(false);
@@ -800,16 +756,8 @@ void Player::removeSpell(uint32 spell_id, bool disabled, bool learn_low_rank, bo
     {
         SpellEntry const* spellInfo = sSpellStore.LookupEntry(spell_id);
 
-        // if talent then lesser rank also talent and need learn
-        if (talentPos)
-        {
-            if (learn_low_rank)
-            {
-                learnSpell(prev_id, false);
-            }
-        }
         // if ranked non-stackable spell: need activate lesser rank and update dependence state
-        else if (cur_active && sSpellMgr.IsRankedSpellNonStackableInSpellBook(spellInfo))
+        if (!talentInfo && cur_active && sSpellMgr.IsRankedSpellNonStackableInSpellBook(spellInfo))
         {
             // need manually update dependence state (learn spell ignore like attempts)
             PlayerSpellMap::iterator prev_itr = m_spells.find(prev_id);
@@ -927,9 +875,39 @@ uint32 Player::resetTalentsCost() const
 }
 
 /**
- * @brief Resets all learned talents for the player's class.
+ * @brief Takes the price of a respec from the player.
  *
  * @param no_cost True to skip charging the reset fee.
+ * @return False if the player can't afford it.
+ */
+bool Player::_PayForRespec(bool no_cost)
+{
+    if (no_cost)
+    {
+        return true;
+    }
+
+    uint32 const cost = resetTalentsCost();
+    if (GetMoney() < cost)
+    {
+        SendBuyError(BUY_ERR_NOT_ENOUGHT_MONEY, 0, 0, 0);
+        return false;
+    }
+
+    ModifyMoney(-(int64)cost);
+    GetAchievementMgr().UpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_GOLD_SPENT_FOR_TALENTS, cost);
+    GetAchievementMgr().UpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_NUMBER_OF_TALENT_RESETS, 1);
+
+    m_resetTalentsCost = cost;
+    m_resetTalentsTime = time(NULL);
+    return true;
+}
+
+/**
+ * @brief Unlearns the talents of the active talent group.
+ *
+ * @param no_cost True to skip charging the reset fee.
+ * @param all_specs True to clear the talents and the specialization of every talent group.
  * @return True if talents were reset; otherwise, false.
  */
 bool Player::resetTalents(bool no_cost, bool all_specs)
@@ -948,96 +926,30 @@ bool Player::resetTalents(bool no_cost, bool all_specs)
         RemoveAtLoginFlag(AT_LOGIN_RESET_TALENTS, true);
     }
 
-    if (m_usedTalentCount == 0 && !all_specs)
+    PlayerTalentMap const talents = m_talents[m_activeSpec];
+    bool hasTalents = false;
+    for (PlayerTalentMap::const_iterator itr = talents.begin(); itr != talents.end(); ++itr)
     {
-        UpdateFreeTalentPoints(false);                      // for fix if need counter
+        hasTalents = hasTalents || itr->second.state != PLAYERSPELL_REMOVED;
+    }
+
+    if ((!hasTalents && !all_specs) || !_PayForRespec(no_cost))
+    {
         return false;
     }
 
-    uint32 cost = 0;
-
-    if (!no_cost)
+    for (PlayerTalentMap::const_iterator itr = talents.begin(); itr != talents.end(); ++itr)
     {
-        cost = resetTalentsCost();
-
-        if (GetMoney() < cost)
+        if (itr->second.state != PLAYERSPELL_REMOVED)
         {
-            SendBuyError(BUY_ERR_NOT_ENOUGHT_MONEY, 0, 0, 0);
-            return false;
+            removeSpell(itr->second.talentEntry->SpellID, false, false);
         }
     }
 
-    for (PlayerTalentMap::iterator iter = m_talents[m_activeSpec].begin(); iter != m_talents[m_activeSpec].end();)
-    {
-        if (iter->second.state == PLAYERSPELL_REMOVED)
-        {
-            ++iter;
-            continue;
-        }
-
-        TalentEntry const* talentInfo = iter->second.talentEntry;
-
-        if (!talentInfo)
-        {
-            m_talents[m_activeSpec].erase(iter++);
-            continue;
-        }
-
-        TalentTabEntry const* talentTabInfo = sTalentTabStore.LookupEntry(talentInfo->TalentTab);
-
-        if (!talentTabInfo)
-        {
-            m_talents[m_activeSpec].erase(iter++);
-            continue;
-        }
-
-        // unlearn only talents for character class
-        // some spell learned by one class as normal spells or know at creation but another class learn it as talent,
-        // to prevent unexpected lost normal learned spell skip another class talents
-        if ((getClassMask() & talentTabInfo->ClassMask) == 0)
-        {
-            ++iter;
-            continue;
-        }
-
-        for (int j = 0; j < MAX_TALENT_RANK; ++j)
-            if (talentInfo->RankID[j])
-            {
-                removeSpell(talentInfo->RankID[j], !IsPassiveSpell(talentInfo->RankID[j]), false);
-            }
-
-        iter = m_talents[m_activeSpec].begin();
-    }
-
-    // Remove spec specific spells
-    for (uint32 i = 0; i < MAX_TALENT_TABS; ++i)
-    {
-        if (std::vector<uint32> const* specSpells = GetTalentTreeMasterySpells(GetTalentTabPages(getClass())[i]))
-            for (size_t i = 0; i < specSpells->size(); ++i)
-            {
-                removeSpell(specSpells->at(i), true);
-            }
-
-        if (std::vector<uint32> const* specSpells = GetTalentTreePrimarySpells(GetTalentTabPages(getClass())[i]))
-            for (size_t i = 0; i < specSpells->size(); ++i)
-            {
-                removeSpell(specSpells->at(i), true);
-            }
-    }
-
-    for (uint8 spec = 0; spec < MAX_TALENT_SPEC_COUNT; ++spec)
-    {
-        if (!all_specs && spec != m_activeSpec)
-        {
-            continue;
-        }
-
-        m_talentsPrimaryTree[spec] = 0;
-    }
-
-    // for not current spec just mark removed all saved to DB case and drop not saved
     if (all_specs)
     {
+        resetSpecialization(true);
+
         for (uint8 spec = 0; spec < MAX_TALENT_SPEC_COUNT; ++spec)
         {
             if (spec == m_activeSpec)
@@ -1045,52 +957,45 @@ bool Player::resetTalents(bool no_cost, bool all_specs)
                 continue;
             }
 
+            m_specializations[spec] = 0;
+
+            // just mark removed all saved to DB case and drop not saved
             for (PlayerTalentMap::iterator iter = m_talents[spec].begin(); iter != m_talents[spec].end();)
             {
-                switch (iter->second.state)
+                if (iter->second.state == PLAYERSPELL_NEW)
                 {
-                    case PLAYERSPELL_REMOVED:
-                        ++iter;
-                        break;
-                    case PLAYERSPELL_NEW:
-                        m_talents[spec].erase(iter++);
-                        break;
-                    default:
-                        iter->second.state = PLAYERSPELL_REMOVED;
-                        ++iter;
-                        break;
+                    m_talents[spec].erase(iter++);
+                }
+                else
+                {
+                    iter->second.state = PLAYERSPELL_REMOVED;
+                    ++iter;
                 }
             }
         }
     }
 
-    UpdateFreeTalentPoints(false);
-
-    if (!no_cost)
-    {
-        ModifyMoney(-(int64)cost);
-        GetAchievementMgr().UpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_GOLD_SPENT_FOR_TALENTS, cost);
-        GetAchievementMgr().UpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_NUMBER_OF_TALENT_RESETS, 1);
-
-        m_resetTalentsCost = cost;
-        m_resetTalentsTime = time(NULL);
-    }
-
-    // Update talent tree role-dependent mana regen
-    UpdateManaRegen();
-
-    UpdateArmorSpecializations();
-
     // FIXME: remove pet before or after unlearn spells? for now after unlearn to allow removing of talent related, pet affecting auras
     RemovePet(PET_SAVE_REAGENTS);
-    /* when prev line will dropped use next line
-    if (Pet* pet = GetPet())
+    return true;
+}
+
+/**
+ * @brief Takes back the specialization of the active talent group, so that another can be chosen.
+ *
+ * @param no_cost True to skip charging the reset fee.
+ * @return True if the player had a specialization and could pay.
+ */
+bool Player::resetSpecialization(bool no_cost)
+{
+    if (!m_specializations[m_activeSpec] || !_PayForRespec(no_cost))
     {
-        if (pet->getPetType()==HUNTER_PET && !pet->GetCreatureInfo()->isTameable(CanTameExoticPets()))
-        {
-            pet->Unsummon(PET_SAVE_REAGENTS, this);
-        }
+        return false;
     }
-    */
+
+    _RemoveSpecializationSpells();
+    SetSpecialization(m_activeSpec, 0);
+
+    RemovePet(PET_SAVE_REAGENTS);
     return true;
 }

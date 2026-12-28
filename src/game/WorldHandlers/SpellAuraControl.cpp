@@ -179,20 +179,6 @@ void Aura::HandleModPossessPet(bool apply, bool Real)
     }
 }
 
-void Aura::HandleAuraModPetTalentsPoints(bool /*Apply*/, bool Real)
-{
-    if (!Real)
-    {
-        return;
-    }
-
-    // Recalculate pet talent points
-    if (Pet* pet = GetTarget()->GetPet())
-    {
-        pet->InitTalentForLevel();
-    }
-}
-
 /**
  * @brief Applies or removes charm control over the target.
  *

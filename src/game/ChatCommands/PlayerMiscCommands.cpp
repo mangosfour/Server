@@ -122,18 +122,11 @@ bool ChatHandler::HandleResetSpecsCommand(char* args)
         {
             PSendSysMessage(LANG_RESET_TALENTS_ONLINE, GetNameLink(target).c_str());
         }
-
-        Pet* pet = target->GetPet();
-        Pet::resetTalentsForAllPetsOf(target, pet);
-        if (pet)
-        {
-            target->SendTalentsInfoData(true);
-        }
         return true;
     }
     else if (target_guid)
     {
-        uint32 at_flags = AT_LOGIN_RESET_TALENTS | AT_LOGIN_RESET_PET_TALENTS;
+        uint32 at_flags = AT_LOGIN_RESET_TALENTS;
         CharacterDatabase.PExecute("UPDATE `characters` SET `at_login` = `at_login` | '%u' WHERE `guid` = '%u'", at_flags, target_guid.GetCounter());
         std::string nameLink = playerLink(target_name);
         PSendSysMessage(LANG_RESET_TALENTS_OFFLINE, nameLink.c_str());
@@ -306,25 +299,6 @@ bool ChatHandler::HandleResetTalentsCommand(char* args)
     std::string target_name;
     if (!ExtractPlayerTarget(&args, &target, NULL, &target_name))
     {
-        // Try reset talents as Hunter Pet
-        Creature* creature = getSelectedCreature();
-        if (!*args && creature && creature->IsPet())
-        {
-            Unit* owner = creature->GetOwner();
-            if (owner && owner->GetTypeId() == TYPEID_PLAYER && ((Pet*)creature)->isControlled())
-            {
-                ((Pet*)creature)->resetTalents(true);
-                ((Player*)owner)->SendTalentsInfoData(true);
-
-                ChatHandler((Player*)owner).SendSysMessage(LANG_RESET_PET_TALENTS);
-                if (!m_session || m_session->GetPlayer() != ((Player*)owner))
-                {
-                    PSendSysMessage(LANG_RESET_PET_TALENTS_ONLINE, GetNameLink((Player*)owner).c_str());
-                }
-            }
-            return true;
-        }
-
         SendSysMessage(LANG_NO_CHAR_SELECTED);
         SetSentErrorMessage(true);
         return false;
@@ -333,18 +307,12 @@ bool ChatHandler::HandleResetTalentsCommand(char* args)
     if (target)
     {
         target->resetTalents(true);
+        target->resetSpecialization(true);
         target->SendTalentsInfoData(false);
         ChatHandler(target).SendSysMessage(LANG_RESET_TALENTS);
         if (!m_session || m_session->GetPlayer() != target)
         {
             PSendSysMessage(LANG_RESET_TALENTS_ONLINE, GetNameLink(target).c_str());
-        }
-
-        Pet* pet = target->GetPet();
-        Pet::resetTalentsForAllPetsOf(target, pet);
-        if (pet)
-        {
-            target->SendTalentsInfoData(true);
         }
         return true;
     }
@@ -383,7 +351,7 @@ bool ChatHandler::HandleResetAllCommand(char* args)
     }
     else if (casename == "talents")
     {
-        atLogin = AtLoginFlags(AT_LOGIN_RESET_TALENTS | AT_LOGIN_RESET_PET_TALENTS);
+        atLogin = AT_LOGIN_RESET_TALENTS;
         sWorld.SendWorldText(LANG_RESETALL_TALENTS);
         if (!m_session)
         {

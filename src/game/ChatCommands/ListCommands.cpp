@@ -71,7 +71,7 @@ bool ChatHandler::HandleListAurasCommand(char* /*args*/)
     PSendSysMessage(LANG_COMMAND_TARGET_LISTAURAS, uAuras.size());
     for (Unit::SpellAuraHolderMap::const_iterator itr = uAuras.begin(); itr != uAuras.end(); ++itr)
     {
-        bool talent = GetTalentSpellCost(itr->second->GetId()) > 0;
+        bool talent = GetTalentBySpell(itr->second->GetId()) != NULL;
 
         SpellAuraHolder* holder = itr->second;
         char const* name = holder->GetSpellProto()->Name_lang[GetSessionDbcLocale()];
@@ -115,7 +115,7 @@ bool ChatHandler::HandleListAurasCommand(char* /*args*/)
         PSendSysMessage(LANG_COMMAND_TARGET_LISTAURATYPE, uAuraList.size(), i);
         for (Unit::AuraList::const_iterator itr = uAuraList.begin(); itr != uAuraList.end(); ++itr)
         {
-            bool talent = GetTalentSpellCost((*itr)->GetId()) > 0;
+            bool talent = GetTalentBySpell((*itr)->GetId()) != NULL;
 
             char const* name = (*itr)->GetSpellProto()->Name_lang[GetSessionDbcLocale()];
 
@@ -157,7 +157,6 @@ bool ChatHandler::HandleListTalentsCommand(char* /*args*/)
 
     SendSysMessage(LANG_LIST_TALENTS_TITLE);
     uint32 count = 0;
-    uint32 cost = 0;
     PlayerSpellMap const& uSpells = player->GetSpellMap();
     for (PlayerSpellMap::const_iterator itr = uSpells.begin(); itr != uSpells.end(); ++itr)
     {
@@ -166,9 +165,7 @@ bool ChatHandler::HandleListTalentsCommand(char* /*args*/)
             continue;
         }
 
-        uint32 cost_itr = GetTalentSpellCost(itr->first);
-
-        if (cost_itr == 0)
+        if (!GetTalentBySpell(itr->first))
         {
             continue;
         }
@@ -181,9 +178,8 @@ bool ChatHandler::HandleListTalentsCommand(char* /*args*/)
 
         ShowSpellListHelper(player, spellEntry, GetSessionDbcLocale());
         ++count;
-        cost += cost_itr;
     }
-    PSendSysMessage(LANG_LIST_TALENTS_COUNT, count, cost);
+    PSendSysMessage(LANG_LIST_TALENTS_COUNT, count, count);
 
     return true;
 }
@@ -667,15 +663,13 @@ void ChatHandler::ShowSpellListHelper(Player* target, SpellEntry const* spellInf
     SpellEffectEntry const* spellEffect = spellInfo->GetSpellEffect(EFFECT_INDEX_0);
     bool learn = (spellEffect && spellEffect->Effect == SPELL_EFFECT_LEARN_SPELL);
 
-    uint32 talentCost = GetTalentSpellCost(id);
-
-    bool talent = (talentCost > 0);
+    bool talent = GetTalentBySpell(id) != NULL;
     bool passive = IsPassiveSpell(spellInfo);
     bool active = target && target->HasAura(id);
 
     // unit32 used to prevent interpreting uint8 as char at output
-    // find rank of learned spell for learning spell, or talent rank
-    uint32 rank = talentCost ? talentCost : sSpellMgr.GetSpellRank(learn ? (spellEffect ? spellEffect->EffectTriggerSpell : 0) : id);
+    // find rank of learned spell for learning spell
+    uint32 rank = talent ? 0 : sSpellMgr.GetSpellRank(learn ? (spellEffect ? spellEffect->EffectTriggerSpell : 0) : id);
 
     // send spell in "id - [name, rank N] [talent] [passive] [learn] [known]" format
     std::ostringstream ss;
@@ -739,8 +733,6 @@ void ChatHandler::ShowCurrencyListHelper(Player* target, CurrencyTypesEntry cons
     uint32 id = currency->ID;
 
     uint32 count = target ? target->GetCurrencyCount(id) : 0;
-
-    uint32 talentCost = GetTalentSpellCost(id);
 
     // send spell in "id - [name] (Amount: x)" format
     std::ostringstream ss;

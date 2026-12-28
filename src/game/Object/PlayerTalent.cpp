@@ -82,348 +82,160 @@
 #include <cmath>
 
 /**
- * @brief Learns a specific talent rank if all requirements are satisfied.
+ * @brief Gets the talent that a spell belongs to, if it is one of the player's own class.
  *
- * @param talentId The talent entry identifier.
- * @param talentRank The requested talent rank index.
+ * @param spellId The spell identifier.
+ * @return The talent, or NULL.
  */
-bool Player::LearnTalent(uint32 talentId, uint32 talentRank)
+TalentEntry const* Player::GetOwnTalentBySpell(uint32 spellId) const
 {
-    uint32 CurTalentPoints = GetFreeTalentPoints();
+    TalentEntry const* talentInfo = GetTalentBySpell(spellId);
+    return talentInfo && talentInfo->ClassID == getClass() ? talentInfo : NULL;
+}
 
-    if (CurTalentPoints == 0)
+/**
+ * @brief Gets how many rows of talents the player's level opens.
+ *
+ * @return The number of rows, 0 to MAX_TALENT_TIERS.
+ */
+uint32 Player::GetMaxTalentTiers() const
+{
+    // death knights start at level 55 and catch up until level 60
+    static uint32 const levels[MAX_TALENT_TIERS]            = { 15, 30, 45, 60, 75, 90 };
+    static uint32 const deathKnightLevels[MAX_TALENT_TIERS] = { 56, 57, 58, 60, 75, 90 };
+
+    uint32 const* tierLevels = getClass() == CLASS_DEATH_KNIGHT ? deathKnightLevels : levels;
+
+    uint32 tiers = 0;
+    while (tiers < MAX_TALENT_TIERS && getLevel() >= tierLevels[tiers])
     {
-        return false;
+        ++tiers;
     }
 
-    if (talentRank >= MAX_TALENT_RANK)
-    {
-        return false;
-    }
+    return tiers;
+}
 
+/**
+ * @brief Learns a talent if its row is open and holds no other talent yet.
+ *
+ * @param talentId The talent identifier (Talent.dbc).
+ * @param talentRank Not used, talents have no ranks. Eluna still passes it.
+ * @return True if the talent was learned.
+ */
+bool Player::LearnTalent(uint32 talentId, uint32 /*talentRank*/)
+{
     TalentEntry const* talentInfo = sTalentStore.LookupEntry(talentId);
-
-    if (!talentInfo)
+    if (!talentInfo || talentInfo->ClassID != getClass() || talentInfo->Row >= GetMaxTalentTiers())
     {
         return false;
     }
 
-    TalentTabEntry const* talentTabInfo = sTalentTabStore.LookupEntry(talentInfo->TalentTab);
-
-    if (!talentTabInfo)
+    PlayerTalentMap const& talents = m_talents[m_activeSpec];
+    for (PlayerTalentMap::const_iterator itr = talents.begin(); itr != talents.end(); ++itr)
     {
-        return false;
-    }
-
-    // prevent learn talent for different class (cheating)
-    if ((getClassMask() & talentTabInfo->ClassMask) == 0)
-    {
-        return false;
-    }
-
-    // find current max talent rank
-    uint32 curtalent_maxrank = 0;
-    if (PlayerTalent const* talent = GetKnownTalentById(talentId))
-    {
-        curtalent_maxrank = talent->currentRank + 1;
-    }
-
-    // we already have same or higher talent rank learned
-    if (curtalent_maxrank >= (talentRank + 1))
-    {
-        return false;
-    }
-
-    // check if we have enough talent points
-    if (CurTalentPoints < (talentRank - curtalent_maxrank + 1))
-    {
-        return false;
-    }
-
-    // Check if it requires another talent
-    if (talentInfo->DependsOn > 0)
-    {
-        if (TalentEntry const* depTalentInfo = sTalentStore.LookupEntry(talentInfo->DependsOn))
+        if (itr->second.state != PLAYERSPELL_REMOVED && itr->second.talentEntry->Row == talentInfo->Row)
         {
-            bool hasEnoughRank = false;
-            PlayerTalentMap::iterator dependsOnTalent = m_talents[m_activeSpec].find(depTalentInfo->TalentID);
-            if (dependsOnTalent != m_talents[m_activeSpec].end() && dependsOnTalent->second.state != PLAYERSPELL_REMOVED)
-            {
-                PlayerTalent depTalent = (*dependsOnTalent).second;
-                if (depTalent.currentRank >= talentInfo->DependsOnRank)
-                {
-                    hasEnoughRank = true;
-                }
-            }
-
-            if (!hasEnoughRank)
-            {
-                return false;
-            }
+            return false;
         }
     }
 
-    // Find out how many points we have in this field
-    uint32 spentPoints = 0;
-
-    uint32 primaryTreeTalents = 0;
-    uint32 tTab = talentInfo->TalentTab;
-    bool isMainTree = m_talentsPrimaryTree[m_activeSpec] == tTab || !m_talentsPrimaryTree[m_activeSpec];
-
-    if (talentInfo->Row > 0 || !isMainTree)
-    {
-        for (uint32 i = 0; i < sTalentStore.GetNumRows(); i++)              // Loop through all talents.
-        {
-            if (TalentEntry const* tmpTalent = sTalentStore.LookupEntry(i)) // Someday, someone needs to revamp the way talents are tracked
-            {
-                for (uint8 rank = 0; rank < MAX_TALENT_RANK; rank++)
-                {
-                    if (tmpTalent->RankID[rank] != 0)
-                    {
-                        if (HasSpell(tmpTalent->RankID[rank]))
-                        {
-                            if (tmpTalent->TalentTab == tTab)
-                            {
-                                spentPoints += (rank + 1);
-                            }
-                            if (tmpTalent->TalentTab == m_talentsPrimaryTree[m_activeSpec])
-                            {
-                                primaryTreeTalents += (rank + 1);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // not have required min points spent in talent tree
-    if (spentPoints < (talentInfo->Row * MAX_TALENT_RANK))
+    if (!sSpellStore.LookupEntry(talentInfo->SpellID) || HasSpell(talentInfo->SpellID))
     {
         return false;
     }
 
-    // player has not spent 31 talents in main tree before attempting to learn other tree's talents
-    if (!isMainTree && primaryTreeTalents < REQ_PRIMARY_TREE_TALENTS)
-    {
-        return false;
-    }
-
-    // spell not set in talent.dbc
-    uint32 spellid = talentInfo->RankID[talentRank];
-    if (spellid == 0)
-    {
-        sLog.outError("Talent.dbc have for talent: %u Rank: %u spell id = 0", talentId, talentRank);
-        return false;
-    }
-
-    // already known
-    if (HasSpell(spellid))
-    {
-        return false;
-    }
-
-    // learn! (other talent ranks will unlearned at learning)
-    learnSpell(spellid, false);
-    DETAIL_LOG("TalentID: %u Rank: %u Spell: %u\n", talentId, talentRank, spellid);
-
-    // set talent tree for player
-    if (!m_talentsPrimaryTree[m_activeSpec])
-    {
-        m_talentsPrimaryTree[m_activeSpec] = talentInfo->TalentTab;
-        if (std::vector<uint32> const* specSpells = GetTalentTreeMasterySpells(talentInfo->TalentTab))
-            for (size_t i = 0; i < specSpells->size(); ++i)
-            {
-                learnSpell(specSpells->at(i), false);
-            }
-
-        if (std::vector<uint32> const* specSpells = GetTalentTreePrimarySpells(talentInfo->TalentTab))
-            for (size_t i = 0; i < specSpells->size(); ++i)
-            {
-                learnSpell(specSpells->at(i), false);
-            }
-
-        // Update talent tree role-dependent mana regen
-        UpdateManaRegen();
-        UpdateArmorSpecializations();
-    }
+    learnSpell(talentInfo->SpellID, false);
+    DETAIL_LOG("TalentID: %u Spell: %u", talentId, talentInfo->SpellID);
 
 #ifdef ENABLE_ELUNA
     if (Eluna* e = GetEluna())
     {
-        e->OnLearnTalents(this, talentId, talentRank, spellid);
+        e->OnLearnTalents(this, talentId, 0, talentInfo->SpellID);
     }
 #endif /*ENABLE_ELUNA*/
     return true;
 }
 
-void Player::LearnPetTalent(ObjectGuid petGuid, uint32 talentId, uint32 talentRank)
+/**
+ * @brief Sets the specialization of a talent group without teaching its spells.
+ *
+ * @param spec The talent group.
+ * @param specialization The specialization (ChrSpecialization.dbc), 0 for none.
+ */
+void Player::SetSpecialization(uint8 spec, uint32 specialization)
 {
-    Pet* pet = GetPet();
-    if (!pet)
+    m_specializations[spec] = specialization;
+    if (spec == m_activeSpec)
+    {
+        SetUInt32Value(PLAYER_FIELD_CURRENT_SPEC_ID, specialization);
+    }
+}
+
+/**
+ * @brief Chooses a specialization for the active talent group, which must have none yet.
+ *
+ * @param index The place of the specialization in the window of the client, from 0.
+ * @return True if the specialization was chosen.
+ */
+bool Player::ChooseSpecialization(uint32 index)
+{
+    if (getLevel() < MIN_SPECIALIZATION_LEVEL || m_specializations[m_activeSpec])
+    {
+        return false;
+    }
+
+    ChrSpecializationEntry const* specialization = GetClassSpecialization(getClass(), index);
+    if (!specialization)
+    {
+        return false;
+    }
+
+    SetSpecialization(m_activeSpec, specialization->ID);
+    learnSpecializationSpells();
+    return true;
+}
+
+/**
+ * @brief Learns the spells that the active specialization gives at the player's level.
+ *
+ * @param suppressMessage True to keep the client from announcing the spells.
+ */
+void Player::learnSpecializationSpells(bool suppressMessage)
+{
+    SpecializationSpellList const* spells = GetSpecializationSpells(m_specializations[m_activeSpec]);
+    if (!spells)
     {
         return;
     }
 
-    if (petGuid != pet->GetObjectGuid())
+    for (SpecializationSpellList::const_iterator itr = spells->begin(); itr != spells->end(); ++itr)
     {
-        return;
-    }
-
-    uint32 CurTalentPoints = pet->GetFreeTalentPoints();
-
-    if (CurTalentPoints == 0)
-    {
-        return;
-    }
-
-    if (talentRank >= MAX_PET_TALENT_RANK)
-    {
-        return;
-    }
-
-    TalentEntry const* talentInfo = sTalentStore.LookupEntry(talentId);
-
-    if (!talentInfo)
-    {
-        return;
-    }
-
-    TalentTabEntry const* talentTabInfo = sTalentTabStore.LookupEntry(talentInfo->TalentTab);
-
-    if (!talentTabInfo)
-    {
-        return;
-    }
-
-    CreatureInfo const* ci = pet->GetCreatureInfo();
-
-    if (!ci)
-    {
-        return;
-    }
-
-    CreatureFamilyEntry const* pet_family = sCreatureFamilyStore.LookupEntry(ci->Family);
-
-    if (!pet_family)
-    {
-        return;
-    }
-
-    if (pet_family->PetTalentType < 0)                      // not hunter pet
-    {
-        return;
-    }
-
-    // prevent learn talent for different family (cheating)
-    if (!((1 << pet_family->PetTalentType) & talentTabInfo->petTalentMask))
-    {
-        return;
-    }
-
-    // find current max talent rank
-    int32 curtalent_maxrank = 0;
-    for (int32 k = MAX_TALENT_RANK - 1; k > -1; --k)
-    {
-        if (talentInfo->RankID[k] && pet->HasSpell(talentInfo->RankID[k]))
+        SpellEntry const* spellInfo = sSpellStore.LookupEntry((*itr)->SpellID);
+        if (getLevel() < std::max(spellInfo->GetSpellLevel(), spellInfo->GetBaseLevel()) || HasSpell(spellInfo->ID))
         {
-            curtalent_maxrank = k + 1;
-            break;
+            continue;
         }
-    }
 
-    // we already have same or higher talent rank learned
-    if (curtalent_maxrank >= int32(talentRank + 1))
+        // dependent: known by the specialization, so not saved with the character
+        learnSpell(spellInfo->ID, true, suppressMessage);
+    }
+}
+
+/**
+ * @brief Unlearns the spells of the active specialization.
+ */
+void Player::_RemoveSpecializationSpells()
+{
+    SpecializationSpellList const* spells = GetSpecializationSpells(m_specializations[m_activeSpec]);
+    if (!spells)
     {
         return;
     }
 
-    // check if we have enough talent points
-    if (CurTalentPoints < (talentRank - curtalent_maxrank + 1))
+    for (SpecializationSpellList::const_iterator itr = spells->begin(); itr != spells->end(); ++itr)
     {
-        return;
+        removeSpell((*itr)->SpellID, false, false);
     }
-
-    // Check if it requires another talent
-    if (talentInfo->DependsOn > 0)
-    {
-        if (TalentEntry const* depTalentInfo = sTalentStore.LookupEntry(talentInfo->DependsOn))
-        {
-            bool hasEnoughRank = false;
-            for (int i = talentInfo->DependsOnRank; i < MAX_TALENT_RANK; ++i)
-            {
-                if (depTalentInfo->RankID[i] != 0)
-                    if (pet->HasSpell(depTalentInfo->RankID[i]))
-                    {
-                        hasEnoughRank = true;
-                    }
-            }
-            if (!hasEnoughRank)
-            {
-                return;
-            }
-        }
-    }
-
-    // Find out how many points we have in this field
-    uint32 spentPoints = 0;
-
-    uint32 tTab = talentInfo->TalentTab;
-    if (talentInfo->Row > 0)
-    {
-        unsigned int numRows = sTalentStore.GetNumRows();
-        for (unsigned int i = 0; i < numRows; ++i)          // Loop through all talents.
-        {
-            // Someday, someone needs to revamp
-            const TalentEntry* tmpTalent = sTalentStore.LookupEntry(i);
-            if (tmpTalent)                                  // the way talents are tracked
-            {
-                if (tmpTalent->TalentTab == tTab)
-                {
-                    for (int j = 0; j < MAX_TALENT_RANK; ++j)
-                    {
-                        if (tmpTalent->RankID[j] != 0)
-                        {
-                            if (pet->HasSpell(tmpTalent->RankID[j]))
-                            {
-                                spentPoints += j + 1;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // not have required min points spent in talent tree
-    if (spentPoints < (talentInfo->Row * MAX_PET_TALENT_RANK))
-    {
-        return;
-    }
-
-    // spell not set in talent.dbc
-    uint32 spellid = talentInfo->RankID[talentRank];
-    if (spellid == 0)
-    {
-        sLog.outError("Talent.dbc have for talent: %u Rank: %u spell id = 0", talentId, talentRank);
-        return;
-    }
-
-    // already known
-    if (pet->HasSpell(spellid))
-    {
-        return;
-    }
-
-    // learn! (other talent ranks will unlearned at learning)
-    pet->learnSpell(spellid);
-    DETAIL_LOG("PetTalentID: %u Rank: %u Spell: %u\n", talentId, talentRank, spellid);
-#ifdef ENABLE_ELUNA
-    if (Eluna* e = pet->GetEluna())
-    {
-        e->OnLearnTalents(this, talentId, talentRank, spellid);
-    }
-#endif /*ENABLE_ELUNA*/
 }
 
 /**
@@ -463,174 +275,45 @@ bool Player::canSeeSpellClickOn(Creature const* c) const
     return false;
 }
 
-void Player::BuildPlayerTalentsInfoData(WorldPacket* data)
-{
-    *data << uint32(GetFreeTalentPoints());                 // unspentTalentPoints
-    *data << uint8(m_specsCount);                           // talent group count (0, 1 or 2)
-    *data << uint8(m_activeSpec);                           // talent group index (0 or 1)
-
-    if (m_specsCount)
-    {
-        if (m_specsCount > MAX_TALENT_SPEC_COUNT)
-        {
-            m_specsCount = MAX_TALENT_SPEC_COUNT;
-        }
-
-        // loop through all specs (only 1 for now)
-        for (uint32 specIdx = 0; specIdx < m_specsCount; ++specIdx)
-        {
-            *data << uint32(m_talentsPrimaryTree[specIdx]);
-            uint8 talentIdCount = 0;
-            size_t pos = data->wpos();
-            *data << uint8(talentIdCount);                  // [PH], talentIdCount
-
-            // find class talent tabs (all players have 3 talent tabs)
-            uint32 const* talentTabIds = GetTalentTabPages(getClass());
-
-            for (uint32 i = 0; i < MAX_TALENT_TABS; ++i)
-            {
-                uint32 talentTabId = talentTabIds[i];
-                for (PlayerTalentMap::iterator iter = m_talents[specIdx].begin(); iter != m_talents[specIdx].end(); ++iter)
-                {
-                    PlayerTalent talent = (*iter).second;
-
-                    if (talent.state == PLAYERSPELL_REMOVED)
-                    {
-                        continue;
-                    }
-
-                    // skip another tab talents
-                    if (talent.talentEntry->TalentTab != talentTabId)
-                    {
-                        continue;
-                    }
-
-                    *data << uint32(talent.talentEntry->TalentID);  // Talent.dbc
-                    *data << uint8(talent.currentRank);     // talentMaxRank (0-4)
-
-                    ++talentIdCount;
-                }
-            }
-
-            data->put<uint8>(pos, talentIdCount);           // put real count
-
-            *data << uint8(MAX_GLYPH_SLOT_INDEX);           // glyphs count
-
-            // GlyphProperties.dbc
-            for (uint8 i = 0; i < MAX_GLYPH_SLOT_INDEX; ++i)
-            {
-                *data << uint16(m_glyphMgr.GetGlyph(specIdx, i));
-            }
-        }
-    }
-}
-
-void Player::BuildPetTalentsInfoData(WorldPacket* data)
-{
-    uint32 unspentTalentPoints = 0;
-    size_t pointsPos = data->wpos();
-    *data << uint32(unspentTalentPoints);                   // [PH], unspentTalentPoints
-
-    uint8 talentIdCount = 0;
-    size_t countPos = data->wpos();
-    *data << uint8(talentIdCount);                          // [PH], talentIdCount
-
-    Pet* pet = GetPet();
-    if (!pet)
-    {
-        return;
-    }
-
-    unspentTalentPoints = pet->GetFreeTalentPoints();
-
-    data->put<uint32>(pointsPos, unspentTalentPoints);      // put real points
-
-    CreatureInfo const* ci = pet->GetCreatureInfo();
-    if (!ci)
-    {
-        return;
-    }
-
-    CreatureFamilyEntry const* pet_family = sCreatureFamilyStore.LookupEntry(ci->Family);
-    if (!pet_family || pet_family->PetTalentType < 0)
-    {
-        return;
-    }
-
-    for (uint32 talentTabId = 1; talentTabId < sTalentTabStore.GetNumRows(); ++talentTabId)
-    {
-        TalentTabEntry const* talentTabInfo = sTalentTabStore.LookupEntry(talentTabId);
-        if (!talentTabInfo)
-        {
-            continue;
-        }
-
-        if (!((1 << pet_family->PetTalentType) & talentTabInfo->petTalentMask))
-        {
-            continue;
-        }
-
-        for (uint32 talentId = 0; talentId < sTalentStore.GetNumRows(); ++talentId)
-        {
-            TalentEntry const* talentInfo = sTalentStore.LookupEntry(talentId);
-            if (!talentInfo)
-            {
-                continue;
-            }
-
-            // skip another tab talents
-            if (talentInfo->TalentTab != talentTabId)
-            {
-                continue;
-            }
-
-            // find max talent rank
-            int32 curtalent_maxrank = -1;
-            for (int32 k = 4; k > -1; --k)
-            {
-                if (talentInfo->RankID[k] && pet->HasSpell(talentInfo->RankID[k]))
-                {
-                    curtalent_maxrank = k;
-                    break;
-                }
-            }
-
-            // not learned talent
-            if (curtalent_maxrank < 0)
-            {
-                continue;
-            }
-
-            *data << uint32(talentInfo->TalentID);          // Talent.dbc
-            *data << uint8(curtalent_maxrank);              // talentMaxRank (0-4)
-
-            ++talentIdCount;
-        }
-
-        data->put<uint8>(countPos, talentIdCount);          // put real count
-
-        break;
-    }
-}
-
+/**
+ * @brief Sends the talents, glyphs and specialization of every talent group to the client.
+ *
+ * @param pet True for the talents of the pet, which 5.x no longer has: nothing is sent.
+ */
 void Player::SendTalentsInfoData(bool pet)
 {
     // Only the session's active in-world player should push client state (see Player::SendProficiency):
     // a char-create temp Player must not emit this SMSG at the character screen on its pre-MoP value.
-    if (GetSession()->GetPlayer() != this)
+    if (pet || GetSession()->GetPlayer() != this)
     {
         return;
     }
+
+    MopTalentPackets::TalentUpdate update;
+    update.activeGroup = m_activeSpec;
+    update.groups.resize(std::min<uint8>(m_specsCount, MAX_TALENT_SPEC_COUNT));
+    for (uint8 spec = 0; spec < update.groups.size(); ++spec)
+    {
+        MopTalentPackets::TalentGroup& group = update.groups[spec];
+        group.specialization = m_specializations[spec];
+
+        for (uint8 slot = 0; slot < MAX_GLYPH_SLOT_INDEX; ++slot)
+        {
+            group.glyphs[slot] = uint16(m_glyphMgr.GetGlyph(spec, slot));
+        }
+
+        for (PlayerTalentMap::const_iterator itr = m_talents[spec].begin(); itr != m_talents[spec].end(); ++itr)
+        {
+            if (itr->second.state != PLAYERSPELL_REMOVED)
+            {
+                group.talents.push_back(uint16(itr->first));
+            }
+        }
+        std::sort(group.talents.begin(), group.talents.end());
+    }
+
     WorldPacket data(SMSG_TALENT_UPDATE, 50);
-    data << uint8(pet ? 1 : 0);
-    if (pet)
-    {
-        BuildPetTalentsInfoData(&data);
-    }
-    else
-    {
-        BuildPlayerTalentsInfoData(&data);
-    }
+    MopTalentPackets::BuildTalentUpdate(data, update);
     GetSession()->SendPacket(&data);
 }
 
@@ -776,14 +459,14 @@ void Player::DeleteEquipmentSet(uint64 setGuid)
     }
 }
 
+/**
+ * @brief Switches to another talent group with its specialization, talents, glyphs and action bars.
+ *
+ * @param specNum The talent group, from 0.
+ */
 void Player::ActivateSpec(uint8 specNum)
 {
-    if (GetActiveSpec() == specNum)
-    {
-        return;
-    }
-
-    if (specNum >= GetSpecsCount())
+    if (GetActiveSpec() == specNum || specNum >= GetSpecsCount())
     {
         return;
     }
@@ -793,113 +476,35 @@ void Player::ActivateSpec(uint8 specNum)
     // prevent deletion of action buttons by client at spell unlearn or by player while spec change in progress
     SendLockActionButtons();
 
-    // Remove spec specific spells
-    for (uint32 i = 0; i < MAX_TALENT_TABS; ++i)
-    {
-        if (std::vector<uint32> const* specSpells = GetTalentTreeMasterySpells(GetTalentTabPages(getClass())[i]))
-            for (size_t i = 0; i < specSpells->size(); ++i)
-            {
-                removeSpell(specSpells->at(i), true);
-            }
-
-        if (std::vector<uint32> const* specSpells = GetTalentTreePrimarySpells(GetTalentTabPages(getClass())[i]))
-            for (size_t i = 0; i < specSpells->size(); ++i)
-            {
-                removeSpell(specSpells->at(i), true);
-            }
-    }
-
     ApplyGlyphs(false);
+    _RemoveSpecializationSpells();
 
-    // copy of new talent spec (we will use it as model for converting current tlanet state to new)
-    PlayerTalentMap tempSpec = m_talents[specNum];
-
-    // copy old spec talents to new one, must be before spec switch to have previous spec num(as m_activeSpec)
-    m_talents[specNum] = m_talents[m_activeSpec];
+    // unlearning a spell also takes the talent out of the group, which must keep it
+    PlayerTalentMap const oldTalents = m_talents[m_activeSpec];
+    for (PlayerTalentMap::const_iterator itr = oldTalents.begin(); itr != oldTalents.end(); ++itr)
+    {
+        if (itr->second.state != PLAYERSPELL_REMOVED)
+        {
+            removeSpell(itr->second.talentEntry->SpellID, false, false);
+        }
+    }
+    m_talents[m_activeSpec] = oldTalents;
 
     SetActiveSpec(specNum);
+    SetSpecialization(specNum, m_specializations[specNum]);
 
-    // remove all talent spells that don't exist in next spec but exist in old
-    for (PlayerTalentMap::iterator specIter = m_talents[m_activeSpec].begin(); specIter != m_talents[m_activeSpec].end();)
+    learnSpecializationSpells(true);
+
+    PlayerTalentMap const newTalents = m_talents[m_activeSpec];
+    for (PlayerTalentMap::const_iterator itr = newTalents.begin(); itr != newTalents.end(); ++itr)
     {
-        PlayerTalent& talent = specIter->second;
-
-        if (talent.state == PLAYERSPELL_REMOVED)
+        if (itr->second.state != PLAYERSPELL_REMOVED)
         {
-            ++specIter;
-            continue;
-        }
-
-        PlayerTalentMap::iterator iterTempSpec = tempSpec.find(specIter->first);
-
-        // remove any talent rank if talent not listed in temp spec
-        if (iterTempSpec == tempSpec.end() || iterTempSpec->second.state == PLAYERSPELL_REMOVED)
-        {
-            TalentEntry const* talentInfo = talent.talentEntry;
-
-            for (int r = 0; r < MAX_TALENT_RANK; ++r)
-                if (talentInfo->RankID[r])
-                {
-                    removeSpell(talentInfo->RankID[r], !IsPassiveSpell(talentInfo->RankID[r]), false);
-                }
-
-            specIter = m_talents[m_activeSpec].begin();
-        }
-        else
-        {
-            ++specIter;
+            learnSpell(itr->second.talentEntry->SpellID, false, true);
         }
     }
 
-    // now new spec data have only talents (maybe different rank) as in temp spec data, sync ranks then.
-    for (PlayerTalentMap::const_iterator tempIter = tempSpec.begin(); tempIter != tempSpec.end(); ++tempIter)
-    {
-        PlayerTalent const& talent = tempIter->second;
-
-        // removed state talent already unlearned in prev. loop
-        // but we need restore it if it deleted for finish removed-marked data in DB
-        if (talent.state == PLAYERSPELL_REMOVED)
-        {
-            m_talents[m_activeSpec][tempIter->first] = talent;
-            continue;
-        }
-
-        uint32 talentSpellId = talent.talentEntry->RankID[talent.currentRank];
-
-        // learn talent spells if they not in new spec (old spec copy)
-        // and if they have different rank
-        if (PlayerTalent const* cur_talent = GetKnownTalentById(tempIter->first))
-        {
-            if (cur_talent->currentRank != talent.currentRank)
-            {
-                learnSpell(talentSpellId, false);
-            }
-        }
-        else
-        {
-            learnSpell(talentSpellId, false);
-        }
-
-        // sync states - original state is changed in addSpell that learnSpell calls
-        PlayerTalentMap::iterator specIter = m_talents[m_activeSpec].find(tempIter->first);
-        if (specIter != m_talents[m_activeSpec].end())
-        {
-            specIter->second.state = talent.state;
-        }
-        else
-        {
-            sLog.outError("ActivateSpec: Talent spell %u expected to learned at spec switch but not listed in talents at final check!", talentSpellId);
-
-            // attempt resync DB state (deleted lost spell from DB)
-            if (talent.state != PLAYERSPELL_NEW)
-            {
-                PlayerTalent& talentNew = m_talents[m_activeSpec][tempIter->first];
-                talentNew = talent;
-                talentNew.state = PLAYERSPELL_REMOVED;
-            }
-        }
-    }
-
+    ApplyGlyphs(true);
     InitTalentForLevel();
 
     // recheck action buttons (not checked at loading/spec copy)
@@ -921,23 +526,6 @@ void Player::ActivateSpec(uint8 specNum)
 
     ResummonPetTemporaryUnSummonedIfAny();
 
-    if (std::vector<uint32> const* specSpells = GetTalentTreeMasterySpells(m_talentsPrimaryTree[m_activeSpec]))
-    {
-        for (size_t i = 0; i < specSpells->size(); ++i)
-        {
-            learnSpell(specSpells->at(i), false);
-        }
-    }
-
-    if (std::vector<uint32> const* specSpells = GetTalentTreePrimarySpells(m_talentsPrimaryTree[m_activeSpec]))
-    {
-        for (size_t i = 0; i < specSpells->size(); ++i)
-        {
-            learnSpell(specSpells->at(i), false);
-        }
-    }
-    ApplyGlyphs(true);
-
     SendInitialActionButtons();
 
     Powers powerType = GetPowerType();
@@ -947,16 +535,6 @@ void Player::ActivateSpec(uint8 specNum)
     }
 
     SetPower(powerType, 0);
-
-    if (m_talentsPrimaryTree[m_activeSpec] && !sTalentTabStore.LookupEntry(m_talentsPrimaryTree[m_activeSpec]))
-    {
-        resetTalents(true);
-    }
-
-    // Update talent tree role-dependent mana regen
-    UpdateManaRegen();
-
-    UpdateArmorSpecializations();
 }
 
 void Player::UpdateSpecCount(uint8 count)

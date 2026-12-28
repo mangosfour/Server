@@ -833,6 +833,7 @@ class Spell
         void EffectPlayMusic(SpellEffectEntry const* effect);
         void EffectSpecCount(SpellEffectEntry const* effect);
         void EffectActivateSpec(SpellEffectEntry const* effect);
+        void EffectRemoveTalent(SpellEffectEntry const* effect);
         void EffectCancelAura(SpellEffectEntry const* effect);
         void EffectKnockBackFromPosition(SpellEffectEntry const* effect);
         void EffectGravityPull(SpellEffectEntry const* effect);
@@ -915,7 +916,7 @@ class Spell
         ObjectGuid m_CastItemGuid;
         Item* m_CastItem;
         uint8 m_cast_count;
-        uint32 m_glyphIndex;
+        uint32 m_glyphIndex;                                // glyph slot, or talent for SPELL_EFFECT_REMOVE_TALENT
         SpellCastTargets m_targets;
 
         int32 GetCastTime() const { return m_casttime; }

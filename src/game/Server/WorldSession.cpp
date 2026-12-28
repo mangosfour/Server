@@ -697,6 +697,7 @@ static bool IsEnterWorldConverted(uint16 opcode)
         case SMSG_LFG_UPDATE_SEARCH:           // MopLfgPackets::BuildEmptyLfrSearchResponse
         case SMSG_RAID_INSTANCE_INFO:         // MopRaidInstancePackets::BuildRaidInstanceInfo
         case SMSG_RESPEC_WIPE_CONFIRM:        // MopRespecPackets::BuildRespecWipeConfirm
+        case SMSG_TALENT_UPDATE:              // MopTalentPackets::BuildTalentUpdate
         case SMSG_PARTY_MEMBER_STATS:         // MopPartyStatsPackets::BuildResponse
         case SMSG_GROUP_LIST:                 // MopPartyUpdatePackets::BuildPartyUpdate
         case SMSG_GROUP_INVITE:               // MopGroupInvitePackets::BuildInvite

@@ -424,31 +424,27 @@ bool ChatHandler::isValidChatMessage(const char* message)
                         return false;
                     }
 
-                    // read talent entry
-                    reader.getline(buffer, 256, ':');
-                    if (reader.eof())                       // : must be
+                    // read talent entry, nothing follows it since 5.x
+                    uint32 talentId = 0;
+                    char c = reader.peek();
+                    while (c >= '0' && c <= '9')
                     {
-                        return false;
+                        reader.ignore(1);
+                        talentId *= 10;
+                        talentId += c - '0';
+                        c = reader.peek();
                     }
 
-                    TalentEntry const* talentInfo = sTalentStore.LookupEntry(atoi(buffer));
+                    TalentEntry const* talentInfo = sTalentStore.LookupEntry(talentId);
                     if (!talentInfo)
                     {
                         return false;
                     }
 
-                    linkedSpell = sSpellStore.LookupEntry(talentInfo->RankID[0]);
+                    linkedSpell = sSpellStore.LookupEntry(talentInfo->SpellID);
                     if (!linkedSpell)
                     {
                         return false;
-                    }
-
-                    char c = reader.peek();
-                    // skillpoints? whatever, drop it
-                    while (c != '|' && c != '\0')
-                    {
-                        reader.ignore(1);
-                        c = reader.peek();
                     }
                 }
                 else if (strcmp(buffer, "spell") == 0)

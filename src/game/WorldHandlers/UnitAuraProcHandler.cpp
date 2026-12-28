@@ -2104,13 +2104,13 @@ SpellAuraProcResult Unit::HandleDummyAuraProc(Unit* pVictim, uint32 damage, Aura
                 // Procs on main-hand auto-attack only; triggered spell
                 // 86392 is an off-hand weapon-percent damage hit. The
                 // proc chance is the mastery-scaled aura amount written
-                // by Player::UpdateMasteryAuras (StatSystem.cpp:899) on
+                // by Player::UpdateMasteryAuras on
                 // EFFECT_0, matching TC-Preservation's spell_rog_main_-
                 // gauche at scripts/Spells/spell_rogue.cpp:784 which
                 // hooks EFFECT_0 only. The DBC has a second SPELL_AURA_-
                 // DUMMY effect with a non-zero placeholder base value
-                // (200) that UpdateMasteryAuras skips per its
-                // CalculateSimpleValue guard; without this gate the
+                // (200) that UpdateMasteryAuras skips, as mastery adds
+                // nothing to it; without this gate the
                 // handler would fire twice per hit and a 200%-clamped
                 // roll would proc 100% of the time. No CanProcFrom
                 // bypass needed in Unit::ProcDamageAndSpellFor because
@@ -2268,7 +2268,7 @@ SpellAuraProcResult Unit::HandleDummyAuraProc(Unit* pVictim, uint32 damage, Aura
             // carried on the auto-repeat spell's DBC) and triggers
             // 76663 for an extra ranged hit with its own weapon-damage
             // formula. Proc chance is the mastery-scaled aura amount
-            // written by Player::UpdateMasteryAuras (StatSystem.cpp:899)
+            // written by Player::UpdateMasteryAuras
             // on EFFECT_0, matching TC-Preservation's spell_hun_wild_-
             // quiver at scripts/Spells/spell_hunter.cpp:893 which hooks
             // EFFECT_0 only. EFFECT_INDEX_0 gate prevents double-firing

@@ -1517,7 +1517,7 @@ SpellCastResult GetErrorAtShapeshiftedCast(SpellEntry const* spellInfo, uint32 f
 {
     // talents that learn spells can have stance requirements that need ignore
     // (this requirement only for client-side stance show in talent description)
-    if ( GetTalentSpellCost(spellInfo->ID) > 0 &&
+    if ( GetTalentBySpell(spellInfo->ID) &&
         (spellInfo->GetSpellEffectIdByIndex(EFFECT_INDEX_0) == SPELL_EFFECT_LEARN_SPELL || spellInfo->GetSpellEffectIdByIndex(EFFECT_INDEX_1) == SPELL_EFFECT_LEARN_SPELL || spellInfo->GetSpellEffectIdByIndex(EFFECT_INDEX_2) == SPELL_EFFECT_LEARN_SPELL) )
     {
         return SPELL_CAST_OK;
@@ -3959,40 +3959,21 @@ SpellEntry const* GetSpellEntryByDifficulty(uint32 id, Difficulty difficulty, bo
     return NULL;
 }
 
-int32 GetMasteryCoefficient(SpellEntry const * spellProto)
+/**
+ * @brief Gets how much one point of mastery adds to an effect of a mastery spell.
+ *
+ * @param spellProto The spell entry.
+ * @param effIndex The effect.
+ * @return The share, or 0 if the effect does not depend on mastery.
+ */
+float GetMasteryCoefficient(SpellEntry const* spellProto, SpellEffectIndex effIndex)
 {
     if (!spellProto || !spellProto->HasAttribute(SPELL_ATTR_EX8_MASTERY))
     {
-        return 0;
+        return 0.0f;
     }
 
-    // Find mastery scaling coef
-    int32 coef = 0;
-    for (uint32 j = 0; j < MAX_EFFECT_INDEX; ++j)
-    {
-        SpellEffectEntry const * effectEntry = spellProto->GetSpellEffect(SpellEffectIndex(j));
-        if (!effectEntry)
-        {
-            continue;
-        }
-
-        // mastery scaling coef is stored in dummy aura, except 77215 (Potent Afflictions, zero effect)
-        // and 76808 (Executioner, not stored at all)
-        int32 bp = effectEntry->CalculateSimpleValue();
-        if (spellProto->ID == 76808)
-        {
-            bp = 250;
-        }
-
-        if (!bp)
-        {
-            continue;
-        }
-
-        coef = bp;
-        break;
-    }
-
-    return coef;
+    SpellEffectEntry const* effect = spellProto->GetSpellEffect(effIndex);
+    return effect ? effect->EffectBonusCoefficient : 0.0f;
 }
 

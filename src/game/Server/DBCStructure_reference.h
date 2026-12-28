@@ -106,7 +106,7 @@ typedef int64_t  int64;
  *   ChrClasses                       ACTIVE
  *   ChrClassesXPowerTypes            ACTIVE
  *   ChrRaces                         ACTIVE
- *   ChrSpecialization                DOC   (13 cols)
+ *   ChrSpecialization                ACTIVE
  *   CinematicCamera                  DOC   (5 cols)
  *   CinematicSequences               ACTIVE
  *   CombatCondition                  DOC   (12 cols)
@@ -306,7 +306,7 @@ typedef int64_t  int64;
  *   SoundFilterElem                  DOC   (5 cols)
  *   SoundProviderPreferences         DOC   (24 cols)
  *   SpamMessages                     DOC   (2 cols)
- *   SpecializationSpells             DOC   (5 cols)
+ *   SpecializationSpells             ACTIVE
  *   Spell                            ACTIVE
  *   SpellActivationOverlay           DOC   (9 cols)
  *   SpellAuraOptions                 ACTIVE
@@ -354,7 +354,7 @@ typedef int64_t  int64;
  *   Stationery                       DOC   (4 cols)
  *   StringLookups                    DOC   (2 cols)
  *   SummonProperties                 ACTIVE
- *   Talent                           DORMANT
+ *   Talent                           ACTIVE
  *   TaxiNodes                        ACTIVE
  *   TaxiPath                         ACTIVE
  *   TaxiPathNode                     ACTIVE
@@ -768,24 +768,6 @@ struct ChatProfanityEntry
     uint32   ID;  // c0 @0
     char*    Text;  // c1 @4
     int32    Language;  // c2 @8
-};
-
-// ChrSpecialization -- 13 cols / 14 fields, record_size 56, build 5.4.8.18414. INERT reference (not modelled).
-struct ChrSpecializationEntry
-{
-    uint32   ID;  // c0 @0
-    char*    BackgroundFile;  // c1 @4
-    uint32   ClassID;  // c2 @8
-    uint32   MasterySpellID[2];  // c3 @12
-    uint32   OrderIndex;  // c4 @20
-    uint32   PetTalentType;  // [low-conf] c5 @24
-    uint32   Role;  // c6 @28
-    uint32   SpellIconID;  // c7 @32
-    uint32   RaidBuffs;  // c8 @36
-    uint32   Flags;  // c9 @40
-    char*    Name_lang;  // c10 @44
-    char*    Description_lang;  // c11 @48
-    uint32   MaxBuffs;  // c12 @52
 };
 
 // CinematicCamera -- 5 cols / 7 fields, record_size 28, build 5.4.8.18414. INERT reference (not modelled).
@@ -2263,16 +2245,6 @@ struct SpamMessagesEntry
 {
     uint32   ID;  // c0 @0
     char*    Text;  // c1 @4
-};
-
-// SpecializationSpells -- 5 cols / 5 fields, record_size 20, build 5.4.8.18414. INERT reference (not modelled).
-struct SpecializationSpellsEntry
-{
-    uint32   ID;  // c0 @0
-    uint32   SpecializationId;  // c1 @4
-    uint32   SpellId;  // c2 @8
-    uint32   RemovesSpellId;  // c3 @12
-    char*    Field_5_0_1_15464_004;  // c4 @16
 };
 
 // SpellActivationOverlay -- 9 cols / 12 fields, record_size 48, build 5.4.8.18414. INERT reference (not modelled).

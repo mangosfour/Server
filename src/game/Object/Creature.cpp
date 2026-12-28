@@ -1429,7 +1429,7 @@ bool Creature::CanTrainAndResetTalentsOf(Player* pPlayer) const
 {
     return pPlayer->getLevel() >= 10
            && GetCreatureInfo()->TrainerType == TRAINER_TYPE_CLASS
-           && pPlayer->getClass() == GetCreatureInfo()->TrainerType;
+           && pPlayer->getClass() == GetCreatureInfo()->TrainerClass;
 }
 
 /**

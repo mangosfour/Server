@@ -1470,10 +1470,6 @@ CreatureQuery.SyntheticStub         = 1
 #        Mining Rates (Mining.Amount changes minimum/maximum usetimes of a deposit,
 #        Mining.Next changes chance to have next use of a deposit)
 #
-#    Rate.Talent
-#        Talent Point rates
-#        Default: 1
-#
 #    Rate.Reputation.Gain
 #         Reputation Gain rate
 #         Default: 1
@@ -1600,7 +1596,6 @@ Auction.Deposit.Min               = 100
 Rate.Honor                        = 1
 Rate.Mining.Amount                = 1
 Rate.Mining.Next                  = 1
-Rate.Talent                       = 1
 Rate.Reputation.Gain              = 1
 Rate.Reputation.LowLevel.Kill     = 1
 Rate.Reputation.LowLevel.Quest    = 1

@@ -677,7 +677,6 @@ class ChatHandler
         bool HandleLearnAllDefaultCommand(char* args);
         bool HandleLearnAllLangCommand(char* args);
         bool HandleLearnAllMyClassCommand(char* args);
-        bool HandleLearnAllMyPetTalentsCommand(char* args);
         bool HandleLearnAllMySpellsCommand(char* args);
         bool HandleLearnAllMyTalentsCommand(char* args);
 
@@ -725,7 +724,6 @@ class ChatHandler
         bool HandleModifyScaleCommand(char* args);
         bool HandleModifyMountCommand(char* args);
         bool HandleModifyFactionCommand(char* args);
-        bool HandleModifyTalentCommand(char* args);
         bool HandleModifyRepCommand(char* args);
         bool HandleModifyCurrencyCommand(char* args);
         bool HandleModifyPhaseCommand(char* args);

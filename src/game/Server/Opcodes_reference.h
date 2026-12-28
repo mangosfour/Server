@@ -175,9 +175,9 @@
  *   TOTAL SMSG rows                   925
  *
  * SUBSYSTEM CONFIDENCE: high=365, low=221, medium=182, none=157
- * STATUS TOTALS (excludes 3 shared MSG aliases): ACTIVE=669, DOC=420, DORMANT=428
- *   SMSG: ACTIVE=366, DOC=270, DORMANT=288
- *   CMSG: ACTIVE=303, DOC=150, DORMANT=140
+ * STATUS TOTALS (excludes 3 shared MSG aliases): ACTIVE=678, DOC=418, DORMANT=421
+ *   SMSG: ACTIVE=369, DOC=270, DORMANT=285
+ *   CMSG: ACTIVE=309, DOC=148, DORMANT=136
  */
 
 // CAVEATS -- read before trusting any single row:
@@ -820,7 +820,7 @@ typedef uint16_t uint16;
  *   SMSG_REMOVED_SPELL                             0x14C3  ACTIVE   [high-conf]
  *   SMSG_BUY_FAILED                                0x1563  ACTIVE   [medium-conf]
  *   SMSG_SPELLLOGMISS                              0x1570  ACTIVE
- *   SMSG_SHOW_NEURTRAL_PLAYER_FACTION_SELECT_UI    0x15E0  DORMANT  [medium-conf]
+ *   SMSG_SHOW_NEURTRAL_PLAYER_FACTION_SELECT_UI    0x15E0  ACTIVE   [medium-conf]
  *   SMSG_UNKNOWN_0x161A                            0x161A  DOC      [medium-conf]
  *   SMSG_GMTICKET_SYSTEMSTATUS                     0x163B  ACTIVE   [medium-conf]
  *   SMSG_QUESTUPDATE_ADD_KILL                      0x1645  ACTIVE
@@ -907,7 +907,7 @@ typedef uint16_t uint16;
  *
  *  -- SpecializationInfo.cpp (2) --
  *   SMSG_UNKNOWN_0x060F                            0x060F  DOC      [low-conf]
- *   SMSG_TALENT_UPDATE                             0x0A9B  DORMANT  [low-conf]
+ *   SMSG_TALENT_UPDATE                             0x0A9B  ACTIVE   [low-conf]
  *
  *  -- SpellBookFrame.cpp (1) --
  *   SMSG_PET_SPELLS                                0x095A  ACTIVE   [medium-conf]
@@ -1311,7 +1311,7 @@ typedef uint16_t uint16;
  *   CMSG_PING                                      0x0012  ACTIVE
  *   CMSG_UNACCEPT_TRADE                            0x0023  ACTIVE
  *   CMSG_DESTROY_ITEM                              0x0026  ACTIVE
- *   CMSG_NEUTRAL_PLAYER_SELECT_FACTION             0x0027  DOC
+ *   CMSG_NEUTRAL_PLAYER_SELECT_FACTION             0x0027  ACTIVE
  *   CMSG_MESSAGECHAT_DND                           0x002E  ACTIVE
  *   CMSG_VIOLENCE_LEVEL                            0x0040  ACTIVE
  *   CMSG_TIME_SYNC_RESPONSE_FAILED                 0x0058  ACTIVE
@@ -1386,7 +1386,7 @@ typedef uint16_t uint16;
  *   CMSG_SUSPEND_TOKEN_RESPONSE                    0x0292  ACTIVE
  *   CMSG_UNREGISTER_ALL_ADDON_PREFIXES             0x029F  ACTIVE
  *   CMSG_GET_MIRRORIMAGE_DATA                      0x02A3  DORMANT
- *   CMSG_LEARN_TALENT                              0x02A7  DORMANT
+ *   CMSG_LEARN_TALENT                              0x02A7  ACTIVE
  *   CMSG_REPAIR_ITEM                               0x02C1  DORMANT
  *   CMSG_SCENE_TRIGGER_EVENT                       0x02C4  DOC
  *   CMSG_SET_PVP                                   0x02C5  DOC
@@ -1505,13 +1505,13 @@ typedef uint16_t uint16;
  *   CMSG_TURN_IN_PETITION                          0x0673  ACTIVE
  *   CMSG_BATTLEMASTER_JOIN_RATED                   0x0674  DORMANT
  *   CMSG_BATTLE_PET_UPDATE_NOTIFY                  0x0675  DOC
- *   CMSG_SPELLCLICK                                0x067A  DORMANT
+ *   CMSG_SPELLCLICK                                0x067A  ACTIVE
  *   CMSG_AUTOSTORE_BAG_ITEM                        0x067C  ACTIVE
  *   CMSG_CHANNEL_ANNOUNCEMENTS                     0x06AF  DORMANT
  *   CMSG_LOGOUT_CANCEL                             0x06C1  ACTIVE
  *   CMSG_QUERY_GUILD_REWARDS                       0x06C4  DOC
  *   CMSG_BATTLE_PET_WILD_REQUEST                   0x06C5  DOC
- *   CMSG_SET_PRIMARY_TALENT_TREE                   0x06C6  DOC
+ *   CMSG_SET_PRIMARY_TALENT_TREE                   0x06C6  ACTIVE
  *   CMSG_SET_WATCHED_FACTION                       0x06C9  ACTIVE
  *   CMSG_GUILD_AUTO_DECLINE                        0x06CB  DORMANT
  *   CMSG_QUESTGIVER_ACCEPT_QUEST                   0x06D1  ACTIVE   [high-conf]

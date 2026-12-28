@@ -182,6 +182,7 @@ void Player::PrepareGossipMenu(WorldObject* pSource, uint32 menuId)
                     }
                     break;
                 case GOSSIP_OPTION_UNLEARNTALENTS:
+                case GOSSIP_OPTION_UNLEARNSPECIALIZATION:
                     if (!pCreature->CanTrainAndResetTalentsOf(this))
                     {
                         hasMenuItem = false;
@@ -451,7 +452,11 @@ void Player::OnGossipSelect(WorldObject* pSource, uint32 gossipListId, uint32 me
             break;
         case GOSSIP_OPTION_UNLEARNTALENTS:
             PlayerTalkClass->CloseGossip();
-            SendTalentWipeConfirm(guid);
+            SendTalentWipeConfirm(guid, MopRespecPackets::RESPEC_TALENTS);
+            break;
+        case GOSSIP_OPTION_UNLEARNSPECIALIZATION:
+            PlayerTalkClass->CloseGossip();
+            SendTalentWipeConfirm(guid, MopRespecPackets::RESPEC_SPECIALIZATION);
             break;
         case GOSSIP_OPTION_TAXIVENDOR:
             GetSession()->SendTaxiMenu(((Creature*)pSource));

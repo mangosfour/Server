@@ -1513,6 +1513,10 @@ void InitializeOpcodes()
     // Wave 13 talent-respec confirmation request and prompt.
     DefC(CMSG_CONFIRM_RESPEC_WIPE, "CMSG_CONFIRM_RESPEC_WIPE", STATUS_LOGGEDIN, PROCESS_THREADUNSAFE, &WorldSession::HandleTalentWipeConfirmOpcode);
     DefS(SMSG_RESPEC_WIPE_CONFIRM, "SMSG_RESPEC_WIPE_CONFIRM");
+    // Specialization and talents. Writers sub_686F54 and sub_698158, reader sub_746353.
+    DefC(CMSG_SET_PRIMARY_TALENT_TREE, "CMSG_SET_PRIMARY_TALENT_TREE", STATUS_LOGGEDIN, PROCESS_THREADUNSAFE, &WorldSession::HandleSetPrimaryTalentTreeOpcode);
+    DefC(CMSG_LEARN_TALENT, "CMSG_LEARN_TALENT", STATUS_LOGGEDIN, PROCESS_THREADUNSAFE, &WorldSession::HandleLearnTalentOpcode);
+    DefS(SMSG_TALENT_UPDATE, "SMSG_TALENT_UPDATE");
 
     // Wave 14 party-member statistics request and shared delta/full response.
     DefC(CMSG_REQUEST_PARTY_MEMBER_STATS, "CMSG_REQUEST_PARTY_MEMBER_STATS", STATUS_LOGGEDIN, PROCESS_THREADUNSAFE, &WorldSession::HandleRequestPartyMemberStatsOpcode);

@@ -796,7 +796,9 @@ enum SpellAttributesEx13
 
 #define MAX_TALENT_SPEC_COUNT   2
 #define MAX_GLYPH_SLOT_INDEX    6
-#define REQ_PRIMARY_TREE_TALENTS 31
+#define MAX_CLASS_SPECIALIZATIONS 4
+#define MAX_TALENT_TIERS        6
+#define MIN_SPECIALIZATION_LEVEL 10
 
 enum SheathTypes
 {
@@ -1073,7 +1075,7 @@ enum SpellEffects
     SPELL_EFFECT_178                         = 178,
     SPELL_EFFECT_179                         = 179,
     SPELL_EFFECT_180                         = 180,
-    SPELL_EFFECT_181                         = 181,
+    SPELL_EFFECT_REMOVE_TALENT               = 181,
     SPELL_EFFECT_182                         = 182,
     SPELL_EFFECT_183                         = 183,
     SPELL_EFFECT_184                         = 184,

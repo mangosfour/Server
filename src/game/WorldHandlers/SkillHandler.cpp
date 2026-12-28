@@ -28,8 +28,9 @@
  * @brief Character talent and skill management handlers
  *
  * This file handles player-initiated talent and skill operations:
- * - LearnTalent: Spending talent points to acquire talents
- * - TalentWipeConfirm: Resetting all talents (via trainer)
+ * - SetPrimaryTalentTree: Choosing a specialization
+ * - LearnTalent: Choosing talents
+ * - TalentWipeConfirm: Resetting all talents or the specialization (via trainer)
  * - UnlearnSkill: Abandoning a profession skill
  *
  * These are distinct from automatic skill gains from crafting/usage,
@@ -49,82 +50,64 @@
 #include "UpdateMask.h"
 
 /**
- * @brief Handle talent learning (CMSG_LEARN_TALENT)
- * @param recv_data World packet containing talent_id and requested_rank
+ * @brief Handle the choice of a specialization (CMSG_SET_PRIMARY_TALENT_TREE)
+ * @param recv_data World packet containing the place of the specialization in the window, from 0
  *
- * Player spends talent points to learn or upgrade a talent.
- * Packet data:
- * - talent_id: ID from Talent.dbc
- * - requested_rank: Rank to learn (0-based)
- *
- * Validation and point deduction handled by Player::LearnTalent().
- * If player has an active pet, owner talent auras are recast on it.
+ * Validation is handled by Player::ChooseSpecialization(). The client
+ * offers the choice only outside of combat.
  */
-void WorldSession::HandleLearnTalentOpcode(WorldPacket& recv_data)
+void WorldSession::HandleSetPrimaryTalentTreeOpcode(WorldPacket& recv_data)
 {
-    DEBUG_LOG("CMSG_LEARN_PREVIEW_TALENTS");
+    uint32 index;
+    recv_data >> index;
 
-    uint32 talent_id, requested_rank;
-    recv_data >> talent_id >> requested_rank;
-
-    if (_player->LearnTalent(talent_id, requested_rank))
+    if (_player->IsInCombat() || !_player->ChooseSpecialization(index))
     {
-        _player->SendTalentsInfoData(false);
-    }
-    else
-        sLog.outError("WorldSession::HandleLearnTalentOpcode: learn talent %u rank %u failed for %s (account %u)", talent_id, requested_rank, GetPlayerName(), GetAccountId());
-
-    // if player has a pet, update owner talent auras
-    if (_player->GetPet())
-    {
-        _player->GetPet()->CastOwnerTalentAuras();
-    }
-}
-
-void WorldSession::HandleLearnPreviewTalents(WorldPacket& recvPacket)
-{
-    DEBUG_LOG("CMSG_LEARN_PREVIEW_TALENTS");
-
-    int32 tabPage;
-    uint32 talentsCount;
-    recvPacket >> tabPage;    // talent tree
-
-    // prevent cheating (selecting new tree with points already in another)
-    if (tabPage >= 0)   // -1 if player already has specialization
-    {
-        if (TalentTabEntry const* talentTabEntry = sTalentTabStore.LookupEntry(_player->GetPrimaryTalentTree(_player->GetActiveSpec())))
-        {
-            if (talentTabEntry->tabpage != tabPage)
-            {
-                recvPacket.rfinish();
-                sLog.outError("WorldSession::HandleLearnPreviewTalents: tabPage != talent tabPage for %s (account %u)", GetPlayerName(), GetAccountId());
-                return;
-            }
-        }
-    }
-
-    recvPacket >> talentsCount;
-
-    uint32 talentId, talentRank;
-
-    for (uint32 i = 0; i < talentsCount; ++i)
-    {
-        recvPacket >> talentId >> talentRank;
-
-        if (!_player->LearnTalent(talentId, talentRank))
-        {
-            recvPacket.rfinish();
-            sLog.outError("WorldSession::HandleLearnPreviewTalents: learn talent %u rank %u tab %u failed for %s (account %u)", talentId, talentRank, tabPage, GetPlayerName(), GetAccountId());
-            break;
-        }
+        DEBUG_LOG("WORLD: HandleSetPrimaryTalentTreeOpcode - %s can't choose specialization %u", _player->GetGuidStr().c_str(), index);
+        return;
     }
 
     _player->SendTalentsInfoData(false);
+}
 
-    // if player has a pet, update owner talent auras
-    if (_player->GetPet())
+/**
+ * @brief Handle talent learning (CMSG_LEARN_TALENT)
+ * @param recv_data World packet containing the talents (Talent.dbc), one for each row at most
+ *
+ * Validation is handled by Player::LearnTalent(). The client
+ * offers the choice only outside of combat.
+ */
+void WorldSession::HandleLearnTalentOpcode(WorldPacket& recv_data)
+{
+    std::vector<uint16> talents;
+    if (!MopTalentPackets::ReadLearnTalents(recv_data, talents))
     {
-        _player->GetPet()->CastOwnerTalentAuras();
+        recv_data.rfinish();
+        sLog.outError("WorldSession::HandleLearnTalentOpcode: malformed request of %s (account %u)", GetPlayerName(), GetAccountId());
+        return;
+    }
+
+    if (_player->IsInCombat())
+    {
+        return;
+    }
+
+    bool learned = false;
+    for (uint16 talent : talents)
+    {
+        if (_player->LearnTalent(talent))
+        {
+            learned = true;
+        }
+        else
+        {
+            sLog.outError("WorldSession::HandleLearnTalentOpcode: learn talent %u failed for %s (account %u)", talent, GetPlayerName(), GetAccountId());
+        }
+    }
+
+    if (learned)
+    {
+        _player->SendTalentsInfoData(false);
     }
 }
 
@@ -132,13 +115,12 @@ void WorldSession::HandleLearnPreviewTalents(WorldPacket& recvPacket)
  * @brief Handle talent wipe confirmation (CMSG_CONFIRM_RESPEC_WIPE)
  * @param recv_data World packet containing respec type and trainer GUID
  *
- * Player confirms talent reset at a class trainer. Requirements:
+ * Player confirms the reset of the talents or the specialization at a class trainer. Requirements:
  * - Target must be a trainer NPC
  * - NPC can train and reset talents for player's class
- * - Costs money (handled by resetTalents())
+ * - Costs money (handled by resetTalents() and resetSpecialization())
  *
  * Visual effect (spell 14867) is cast by the trainer on the player.
- * Pet talent auras are recast if player has an active pet.
  *
  * @note Player cannot be feign death during the interaction
  */
@@ -146,7 +128,7 @@ void WorldSession::HandleTalentWipeConfirmOpcode(WorldPacket& recv_data)
 {
     DETAIL_LOG("CMSG_CONFIRM_RESPEC_WIPE");
     MopRespecPackets::ConfirmRespecWipe const confirm = MopRespecPackets::ReadConfirmRespecWipe(recv_data);
-    if (confirm.discriminator != 0)
+    if (confirm.discriminator > MopRespecPackets::RESPEC_SPECIALIZATION)
     {
         return;
     }
@@ -164,20 +146,17 @@ void WorldSession::HandleTalentWipeConfirmOpcode(WorldPacket& recv_data)
         return;
     }
 
-    if (!(_player->resetTalents()))
+    bool const isSpecialization = confirm.discriminator == MopRespecPackets::RESPEC_SPECIALIZATION;
+    if (!(isSpecialization ? _player->resetSpecialization() : _player->resetTalents()))
     {
-        WorldPacket data(SMSG_RESPEC_WIPE_CONFIRM, 6);      // No talents to reset
-        MopRespecPackets::BuildRespecWipeConfirm(data, 0, 0, 0);
+        WorldPacket data(SMSG_RESPEC_WIPE_CONFIRM, 6);      // Nothing to reset
+        MopRespecPackets::BuildRespecWipeConfirm(data, 0, confirm.discriminator, 0);
         SendPacket(&data);
         return;
     }
 
     _player->SendTalentsInfoData(false);
     unit->CastSpell(_player, 14867, true);                  // spell: "Untalent Visual Effect"
-    if (_player->GetPet())
-    {
-        _player->GetPet()->CastOwnerTalentAuras();
-    }
 }
 
 /**

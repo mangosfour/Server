@@ -97,7 +97,7 @@ void ObjectMgr::LoadTrainers(char const* tableName, bool isTemplates)
             continue;
         }
 
-        if (GetTalentSpellCost(spell))
+        if (GetTalentBySpell(spell))
         {
             if (talentIds.find(spell) == talentIds.end())
             {

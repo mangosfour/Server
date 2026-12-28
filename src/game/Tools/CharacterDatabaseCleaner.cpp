@@ -241,7 +241,7 @@ void CharacterDatabaseCleaner::CleanCharacterSkills()
  */
 bool CharacterDatabaseCleaner::SpellCheck(uint32 spell_id)
 {
-    return sSpellStore.LookupEntry(spell_id) && !GetTalentSpellPos(spell_id);
+    return sSpellStore.LookupEntry(spell_id);
 }
 
 /**
@@ -257,18 +257,12 @@ void CharacterDatabaseCleaner::CleanCharacterSpell()
 
 bool CharacterDatabaseCleaner::TalentCheck(uint32 talent_id)
 {
-    TalentEntry const* talentInfo = sTalentStore.LookupEntry(talent_id);
-    if (!talentInfo)
-    {
-        return false;
-    }
-
-    return sTalentTabStore.LookupEntry(talentInfo->TalentTab);
+    return sTalentStore.LookupEntry(talent_id);
 }
 
 void CharacterDatabaseCleaner::CleanCharacterTalent()
 {
-    CharacterDatabase.DirectPExecute("DELETE FROM `character_talent` WHERE `spec` > %u OR `current_rank` > %u", MAX_TALENT_SPEC_COUNT, MAX_TALENT_RANK);
+    CharacterDatabase.DirectPExecute("DELETE FROM `character_talent` WHERE `spec` >= %u", MAX_TALENT_SPEC_COUNT);
 
     CheckUnique("talent_id", "character_talent", &TalentCheck);
 }

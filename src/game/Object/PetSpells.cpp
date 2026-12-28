@@ -500,30 +500,7 @@ bool Pet::addSpell(uint32 spell_id, ActiveStates active /*= ACT_DECIDE*/, PetSpe
         newspell.active = active;
     }
 
-    // talent: unlearn all other talent ranks (high and low)
-    if (TalentSpellPos const* talentPos = GetTalentSpellPos(spell_id))
-    {
-        if (TalentEntry const* talentInfo = sTalentStore.LookupEntry(talentPos->talent_id))
-        {
-            for (int i = 0; i < MAX_TALENT_RANK; ++i)
-            {
-                // skip learning spell and no rank spell case
-                uint32 rankSpellId = talentInfo->RankID[i];
-                if (!rankSpellId || rankSpellId == spell_id)
-                {
-                    continue;
-                }
-
-                // skip unknown ranks
-                if (!HasSpell(rankSpellId))
-                {
-                    continue;
-                }
-                removeSpell(rankSpellId, false, false);
-            }
-        }
-    }
-    else if (sSpellMgr.GetSpellRank(spell_id) != 0)
+    if (sSpellMgr.GetSpellRank(spell_id) != 0)
     {
         for (PetSpellMap::const_iterator itr2 = m_spells.begin(); itr2 != m_spells.end(); ++itr2)
         {
@@ -573,12 +550,6 @@ bool Pet::addSpell(uint32 spell_id, ActiveStates active /*= ACT_DECIDE*/, PetSpe
         ToggleAutocast(spell_id, true);
     }
 
-    uint32 talentCost = GetTalentSpellCost(spell_id);
-    if (talentCost)
-    {
-        m_usedTalentCount += talentCost;
-        UpdateFreeTalentPoints(false);
-    }
     return true;
 }
 
@@ -723,21 +694,6 @@ bool Pet::removeSpell(uint32 spell_id, bool learn_prev, bool clear_ab)
 
     RemoveAurasDueToSpell(spell_id);
 
-    uint32 talentCost = GetTalentSpellCost(spell_id);
-    if (talentCost > 0)
-    {
-        if (m_usedTalentCount > talentCost)
-        {
-            m_usedTalentCount -= talentCost;
-        }
-        else
-        {
-            m_usedTalentCount = 0;
-        }
-
-        UpdateFreeTalentPoints(false);
-    }
-
     if (learn_prev)
     {
         if (uint32 prev_id = sSpellMgr.GetPrevSpellInChain(spell_id))
@@ -794,277 +750,17 @@ void Pet::InitPetCreateSpells()
     CastPetAuras(false);
 }
 
-bool Pet::resetTalents(bool no_cost)
-{
-    Unit* owner = GetOwner();
-    if (!owner || owner->GetTypeId() != TYPEID_PLAYER)
-    {
-        return false;
-    }
-
-    // not need after this call
-    if (((Player*)owner)->HasAtLoginFlag(AT_LOGIN_RESET_PET_TALENTS))
-    {
-        ((Player*)owner)->RemoveAtLoginFlag(AT_LOGIN_RESET_PET_TALENTS, true);
-    }
-
-    CreatureInfo const* ci = GetCreatureInfo();
-    if (!ci)
-    {
-        return false;
-    }
-    // Check pet talent type
-    CreatureFamilyEntry const* pet_family = sCreatureFamilyStore.LookupEntry(ci->Family);
-    if (!pet_family || pet_family->PetTalentType < 0)
-    {
-        return false;
-    }
-
-    Player* player = (Player*)owner;
-
-    if (m_usedTalentCount == 0)
-    {
-        UpdateFreeTalentPoints(false);                      // for fix if need counter
-        return false;
-    }
-
-    uint32 cost = 0;
-
-    if (!no_cost)
-    {
-        cost = resetTalentsCost();
-
-        if (player->GetMoney() < cost)
-        {
-            player->SendBuyError(BUY_ERR_NOT_ENOUGHT_MONEY, 0, 0, 0);
-            return false;
-        }
-    }
-
-    for (unsigned int i = 0; i < sTalentStore.GetNumRows(); ++i)
-    {
-        TalentEntry const* talentInfo = sTalentStore.LookupEntry(i);
-
-        if (!talentInfo) continue;
-
-        TalentTabEntry const* talentTabInfo = sTalentTabStore.LookupEntry(talentInfo->TalentTab);
-
-        if (!talentTabInfo)
-        {
-            continue;
-        }
-
-        // unlearn only talents for pets family talent type
-        if (!((1 << pet_family->PetTalentType) & talentTabInfo->petTalentMask))
-        {
-            continue;
-        }
-
-        for (int j = 0; j < MAX_TALENT_RANK; ++j)
-            if (talentInfo->RankID[j])
-            {
-                removeSpell(talentInfo->RankID[j], !IsPassiveSpell(talentInfo->RankID[j]), false);
-            }
-    }
-
-    UpdateFreeTalentPoints(false);
-
-    if (!no_cost)
-    {
-        player->ModifyMoney(-(int64)cost);
-
-        m_resetTalentsCost = cost;
-        m_resetTalentsTime = time(NULL);
-    }
-    player->PetSpellInitialize();
-    return true;
-}
-
-void Pet::resetTalentsForAllPetsOf(Player* owner, Pet* online_pet /*= NULL*/)
-{
-    // not need after this call
-    if (((Player*)owner)->HasAtLoginFlag(AT_LOGIN_RESET_PET_TALENTS))
-    {
-        ((Player*)owner)->RemoveAtLoginFlag(AT_LOGIN_RESET_PET_TALENTS, true);
-    }
-
-    // reset for online
-    if (online_pet)
-    {
-        online_pet->resetTalents(true);
-    }
-
-    // now need only reset for offline pets (all pets except online case)
-    uint32 except_petnumber = online_pet ? online_pet->GetCharmInfo()->GetPetNumber() : 0;
-
-    QueryResult* resultPets = CharacterDatabase.PQuery(
-                                  "SELECT `id` FROM `character_pet` WHERE `owner` = '%u' AND `id` <> '%u'",
-                                  owner->GetGUIDLow(), except_petnumber);
-
-    // no offline pets
-    if (!resultPets)
-    {
-        return;
-    }
-
-    QueryResult* result = CharacterDatabase.PQuery(
-                              "SELECT DISTINCT `pet_spell`.`spell` FROM `pet_spell`, `character_pet` "
-                              "WHERE `character_pet`.`owner` = '%u' AND `character_pet`.`id` = `pet_spell`.`guid` AND `character_pet`.`id` <> %u",
-                              owner->GetGUIDLow(), except_petnumber);
-
-    if (!result)
-    {
-        delete resultPets;
-        return;
-    }
-
-    bool need_comma = false;
-    std::ostringstream ss;
-    ss << "DELETE FROM `pet_spell` WHERE `guid` IN (";
-
-    do
-    {
-        Field* fields = resultPets->Fetch();
-
-        uint32 id = fields[0].GetUInt32();
-
-        if (need_comma)
-        {
-            ss << ",";
-        }
-
-        ss << id;
-
-        need_comma = true;
-    }
-    while (resultPets->NextRow());
-
-    delete resultPets;
-
-    ss << ") AND `spell` IN (";
-
-    bool need_execute = false;
-    do
-    {
-        Field* fields = result->Fetch();
-
-        uint32 spell = fields[0].GetUInt32();
-
-        if (!GetTalentSpellCost(spell))
-        {
-            continue;
-        }
-
-        if (need_execute)
-        {
-            ss << ",";
-        }
-
-        ss << spell;
-
-        need_execute = true;
-    }
-    while (result->NextRow());
-
-    delete result;
-
-    if (!need_execute)
-    {
-        return;
-    }
-
-    ss << ")";
-
-    CharacterDatabase.Execute(ss.str().c_str());
-}
-
-void Pet::UpdateFreeTalentPoints(bool resetIfNeed)
-{
-    uint32 level = getLevel();
-    uint32 talentPointsForLevel = GetMaxTalentPointsForLevel(level);
-    // Reset talents in case low level (on level down) or wrong points for level (hunter can unlearn TP increase talent)
-    if (talentPointsForLevel == 0 || m_usedTalentCount > talentPointsForLevel)
-    {
-        // Remove all talent points (except for admin pets)
-        if (resetIfNeed)
-        {
-            Unit* owner = GetOwner();
-            if (!owner || owner->GetTypeId() != TYPEID_PLAYER || ((Player*)owner)->GetSession()->GetSecurity() < SEC_ADMINISTRATOR)
-            {
-                resetTalents(true);
-            }
-            else
-            {
-                SetFreeTalentPoints(0);
-            }
-        }
-        else
-        {
-            SetFreeTalentPoints(0);
-        }
-    }
-    else
-    {
-        SetFreeTalentPoints(talentPointsForLevel - m_usedTalentCount);
-    }
-}
-
-void Pet::InitTalentForLevel()
-{
-    UpdateFreeTalentPoints();
-
-    Unit* owner = GetOwner();
-    if (!owner || owner->GetTypeId() != TYPEID_PLAYER)
-    {
-        return;
-    }
-
-    if (!m_loading)
-    {
-        ((Player*)owner)->SendTalentsInfoData(true);
-    }
-}
-
 /**
- * @brief Computes the current pet talent reset cost.
+ * @brief Clears the request to reset the talents of all pets of a player.
  *
- * @return The reset cost in copper.
+ * Pets have no talents in 5.x. The request can still be set in the database, and Eluna uses this function.
  */
-uint32 Pet::resetTalentsCost() const
+void Pet::resetTalentsForAllPetsOf(Player* owner, Pet* /*online_pet = NULL*/)
 {
-    uint32 days = uint32(sWorld.GetGameTime() - m_resetTalentsTime) / DAY;
-
-    // The first time reset costs 10 silver; after 1 day cost is reset to 10 silver
-    if (m_resetTalentsCost < 10 * SILVER || days > 0)
+    if (owner->HasAtLoginFlag(AT_LOGIN_RESET_PET_TALENTS))
     {
-        return 10 * SILVER;
+        owner->RemoveAtLoginFlag(AT_LOGIN_RESET_PET_TALENTS, true);
     }
-    // then 50 silver
-    else if (m_resetTalentsCost < 50 * SILVER)
-    {
-        return 50 * SILVER;
-    }
-    // then 1 gold
-    else if (m_resetTalentsCost < 1 * GOLD)
-    {
-        return 1 * GOLD;
-    }
-    // then increasing at a rate of 1 gold; cap 10 gold
-    else
-    {
-        return (m_resetTalentsCost + 1 * GOLD > 10 * GOLD ? 10 * GOLD : m_resetTalentsCost + 1 * GOLD);
-    }
-}
-
-uint8 Pet::GetMaxTalentPointsForLevel(uint32 level)
-{
-    uint8 points = (level >= 20) ? ((level - 16) / 4) : 0;
-    // Mod points from owner SPELL_AURA_MOD_PET_TALENT_POINTS
-    if (Unit* owner = GetOwner())
-    {
-        points += owner->GetTotalAuraModifier(SPELL_AURA_MOD_PET_TALENT_POINTS);
-    }
-    return points;
 }
 
 /**

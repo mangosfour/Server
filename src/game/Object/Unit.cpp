@@ -4371,12 +4371,9 @@ int32 Unit::CalculateSpellDamage(Unit const* target, SpellEntry const* spellProt
     uint32 level = getLevel();
 
     // calculate basepoints dependent on mastery
-    if (unitPlayer && spellProto->HasAttribute(SPELL_ATTR_EX8_MASTERY) && !spellProto->CalculateSimpleValue(effect_index))
+    if (unitPlayer && GetMasteryCoefficient(spellProto, effect_index))
     {
-        if (int32 masteryCoef = GetMasteryCoefficient(spellProto))
-        {
-            return int32(GetFloatValue(PLAYER_MASTERY) * masteryCoef / 100.0f);
-        }
+        return unitPlayer->GetMasteryEffectAmount(spellProto, effect_index);
     }
 
     // calculate basepoints for armor specialization spells

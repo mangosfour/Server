@@ -339,8 +339,6 @@ Player::Player(WorldSession* session): Unit(), m_mover(this), m_camera(this), m_
 
     m_comboPoints = 0;
 
-    m_usedTalentCount = 0;
-    m_questRewardTalentCount = 0;
     m_freeTalentPoints = 0;
 
     m_regenTimer = 0;
@@ -493,7 +491,7 @@ Player::Player(WorldSession* session): Unit(), m_mover(this), m_camera(this), m_
     m_specsCount = 1;
     for (int i = 0; i < MAX_TALENT_SPEC_COUNT; ++i)
     {
-        m_talentsPrimaryTree[i] = 0;
+        m_specializations[i] = 0;
     }
 
     // Initialize aura base modifiers
@@ -2506,6 +2504,7 @@ void Player::GiveLevel(uint32 level)
 
     UpdateSkillsForLevel();
     learnSkillRewardedSpells();
+    learnSpecializationSpells();
 
     // save base values (bonuses already included in stored stats
     for (int i = STAT_STRENGTH; i < MAX_STATS; ++i)
@@ -2563,54 +2562,42 @@ void Player::GiveLevel(uint32 level)
 }
 
 /**
- * @brief Recalculates the player's free talent points for the current level.
+ * @brief Recalculates the open talent rows and how many of them have no talent yet.
  *
- * @param resetIfNeed True to reset talents when the allocation is invalid.
+ * @param resetIfNeed True to take away the specialization and the talents that the level does not allow.
  */
 void Player::UpdateFreeTalentPoints(bool resetIfNeed)
 {
-    uint32 level = getLevel();
-    // talents base at level diff ( talents = level - 9 but some can be used already)
-    if (level < 10)
+    uint32 const tiers = GetMaxTalentTiers();
+    SetUInt32Value(PLAYER_MAX_TALENT_TIERS, tiers);
+
+    if (resetIfNeed)
     {
-        // Remove all talent points
-        if (m_usedTalentCount > 0)                          // Free any used talents
+        if (getLevel() < MIN_SPECIALIZATION_LEVEL && m_specializations[m_activeSpec])
         {
-            if (resetIfNeed)
-            {
-                resetTalents(true);
-            }
-            SetFreeTalentPoints(0);
-        }
-    }
-    else
-    {
-        if (m_specsCount == 0)
-        {
-            m_specsCount = 1;
-            m_activeSpec = 0;
+            resetSpecialization(true);
         }
 
-        uint32 talentPointsForLevel = CalculateTalentsPoints();
-
-        // if used more that have then reset
-        if (m_usedTalentCount > talentPointsForLevel)
+        PlayerTalentMap const talents = m_talents[m_activeSpec];
+        for (PlayerTalentMap::const_iterator itr = talents.begin(); itr != talents.end(); ++itr)
         {
-            if (resetIfNeed && GetSession()->GetSecurity() < SEC_ADMINISTRATOR)
+            if (itr->second.state != PLAYERSPELL_REMOVED && itr->second.talentEntry->Row >= tiers)
             {
-                resetTalents(true);
+                removeSpell(itr->second.talentEntry->SpellID, false, false);
             }
-            else
-            {
-                SetFreeTalentPoints(0);
-            }
-        }
-        // else update amount of free points
-        else
-        {
-            SetFreeTalentPoints(talentPointsForLevel - m_usedTalentCount);
         }
     }
+
+    uint32 used = 0;
+    for (PlayerTalentMap::const_iterator itr = m_talents[m_activeSpec].begin(); itr != m_talents[m_activeSpec].end(); ++itr)
+    {
+        if (itr->second.state != PLAYERSPELL_REMOVED)
+        {
+            ++used;
+        }
+    }
+
+    SetFreeTalentPoints(tiers > used ? tiers - used : 0);
 }
 
 /**
@@ -2618,6 +2605,8 @@ void Player::UpdateFreeTalentPoints(bool resetIfNeed)
  */
 void Player::InitTalentForLevel()
 {
+    // the field is not set yet when a character has just been loaded
+    SetSpecialization(m_activeSpec, m_specializations[m_activeSpec]);
     UpdateFreeTalentPoints();
 
     if (!GetSession()->PlayerLoading())
@@ -3070,7 +3059,13 @@ bool Player::HasSpell(uint32 spell) const
 
 bool Player::HasTalent(uint32 spell, uint8 spec) const
 {
-    PlayerTalentMap::const_iterator itr = m_talents[spec].find(spell);
+    TalentEntry const* talentInfo = GetOwnTalentBySpell(spell);
+    if (!talentInfo || spec >= MAX_TALENT_SPEC_COUNT)
+    {
+        return false;
+    }
+
+    PlayerTalentMap::const_iterator itr = m_talents[spec].find(talentInfo->TalentID);
     return (itr != m_talents[spec].end() && itr->second.state != PLAYERSPELL_REMOVED);
 }
 
@@ -3934,11 +3929,12 @@ void Player::SetBindPoint(ObjectGuid guid)
  * @brief Sends a talent reset confirmation prompt to the client.
  *
  * @param guid The trainer or source GUID for the confirmation.
+ * @param respecType What will be reset (MopRespecPackets::RespecType).
  */
-void Player::SendTalentWipeConfirm(ObjectGuid guid)
+void Player::SendTalentWipeConfirm(ObjectGuid guid, uint8 respecType)
 {
     WorldPacket data(SMSG_RESPEC_WIPE_CONFIRM, 14);
-    MopRespecPackets::BuildRespecWipeConfirm(data, guid.GetRawValue(), 0, resetTalentsCost());
+    MopRespecPackets::BuildRespecWipeConfirm(data, guid.GetRawValue(), respecType, resetTalentsCost());
     GetSession()->SendPacket(&data);
 }
 
@@ -5721,51 +5717,6 @@ Item* Player::ConvertItem(Item* item, uint32 newItemId)
     return NULL;
 }
 
-/**
- * @brief Calculates the total talent points available for the player's level.
- *
- * @return The number of talent points granted by level and rate settings.
- */
-uint32 Player::CalculateTalentsPoints() const
-{
-    // this dbc file has entries only up to level 100
-    NumTalentsAtLevelEntry const* count = sNumTalentsAtLevelStore.LookupEntry(std::min<uint32>(getLevel(), 100));
-    if (!count)
-    {
-        return 0;
-    }
-
-    float baseForLevel = count->Talents;
-
-    if (getClass() != CLASS_DEATH_KNIGHT)
-    {
-        return uint32(baseForLevel * sWorld.getConfig(CONFIG_FLOAT_RATE_TALENT));
-    }
-
-    // Death Knight starting level
-    // hardcoded here - number of quest awarded talents is equal to number of talents any other class would have at level 55
-    if (getLevel() < 55)
-    {
-        return 0;
-    }
-
-    NumTalentsAtLevelEntry const* dkBase = sNumTalentsAtLevelStore.LookupEntry(55);
-    if (!dkBase)
-    {
-        return 0;
-    }
-
-    float talentPointsForLevel = count->Talents - dkBase->Talents;
-    talentPointsForLevel += float(m_questRewardTalentCount);
-
-    if (talentPointsForLevel > baseForLevel)
-    {
-        talentPointsForLevel = baseForLevel;
-    }
-
-    return uint32(talentPointsForLevel * sWorld.getConfig(CONFIG_FLOAT_RATE_TALENT));
-}
-
 bool Player::CanStartFlyInArea(uint32 mapid, uint32 zone, uint32 area) const
 {
     if (isGameMaster())
@@ -6172,18 +6123,6 @@ PlayerTalent const* Player::GetKnownTalentById(int32 talentId) const
     }
 }
 
-SpellEntry const* Player::GetKnownTalentRankById(int32 talentId) const
-{
-    if (PlayerTalent const* talent = GetKnownTalentById(talentId))
-    {
-        return sSpellStore.LookupEntry(talent->talentEntry->RankID[talent->currentRank]);
-    }
-    else
-    {
-        return NULL;
-    }
-}
-
 
 /**
  * @brief Clears an at-login flag from the player and optionally from the database.
@@ -6358,101 +6297,34 @@ Object* Player::GetObjectByTypeMask(ObjectGuid guid, TypeMask typemask)
 // SetCurrencyFlags / ResetCurrencyWeekCounts moved to CurrencyMgr (2026-05-12);
 // thin delegating wrappers live inline in Player.h.
 
-const uint32 armorSpecToClass[MAX_CLASSES] =
-{
-    0,
-    86526,  // CLASS_WARRIOR
-    86525,  // CLASS_PALADIN
-    86528,  // CLASS_HUNTER
-    86531,  // CLASS_ROGUE
-    0,      // CLASS_PRIEST
-    86524,  // CLASS_DEATH_KNIGHT
-    86529,  // CLASS_SHAMAN
-    0,      // CLASS_MAGE
-    0,      // CLASS_WARLOCK
-    0,      // CLASS_MONK
-    86530,  // CLASS_DRUID
-};
-
-#define MAX_ARMOR_SPECIALIZATION_SPELLS 18
-struct armorSpecToTabInfo
-{
-    uint32 spellId;
-    uint8 Class;
-    uint16 tab;
-};
-
-const armorSpecToTabInfo armorSpecToTab[MAX_ARMOR_SPECIALIZATION_SPELLS] =
-{
-    { 86537, CLASS_DEATH_KNIGHT, 398 }, // blood
-    { 86113, CLASS_DEATH_KNIGHT, 399 }, // frost
-    { 86536, CLASS_DEATH_KNIGHT, 400 }, // unholy
-    { 86093, CLASS_DRUID, 752 },        // balance
-    { 86096, CLASS_DRUID, 750 },        // feral
-    { 86097, CLASS_DRUID, 750 },        // feral
-    { 86104, CLASS_DRUID, 748 },        // resto
-    { 86538, CLASS_HUNTER, 0 },         //
-    { 86103, CLASS_PALADIN, 831 },      // holy
-    { 86102, CLASS_PALADIN, 839 },      // prot
-    { 86539, CLASS_PALADIN, 855 },      // retro
-    { 86092, CLASS_ROGUE, 0 },          //
-    { 86100, CLASS_SHAMAN, 261 },       // elem
-    { 86099, CLASS_SHAMAN, 263 },       // ench
-    { 86108, CLASS_SHAMAN, 262 },       // restor
-    { 86101, CLASS_WARRIOR, 746 },      // arms
-    { 86110, CLASS_WARRIOR, 815 },      // fury
-    { 86535, CLASS_WARRIOR, 845 },      // prot
-};
-
+/**
+ * @brief Works out the armor specialization passives again after a change of the equipment.
+ */
 void Player::UpdateArmorSpecializations()
 {
-    uint32 specPassive = armorSpecToClass[getClass()];
-    // return class has no armor specialization
-    if (!specPassive)
+    for (PlayerSpellMap::const_iterator itr = m_spells.begin(); itr != m_spells.end(); ++itr)
     {
-        return;
-    }
-
-    for (int i = 0; i < MAX_ARMOR_SPECIALIZATION_SPELLS; ++i)
-    {
-        if (armorSpecToTab[i].Class != getClass())
-        {
-            continue;
-        }
-
-        SpellEntry const * spellProto = sSpellStore.LookupEntry(armorSpecToTab[i].spellId);
+        SpellEntry const* spellProto = sSpellStore.LookupEntry(itr->first);
         if (!spellProto || !spellProto->HasAttribute(SPELL_ATTR_EX8_ARMOR_SPECIALIZATION))
         {
-            sLog.outError("Player::UpdateArmorSpecializations: unexistent or wrong spell %u for class %u",
-                armorSpecToTab[i].spellId, armorSpecToTab[i].Class);
-            continue;
-        }
-
-        // remove if base passive is unlearned
-        if (!HasSpell(specPassive))
-        {
-            RemoveAurasDueToSpell(spellProto->ID);
             continue;
         }
 
         SpellAuraHolder* holder = GetSpellAuraHolder(spellProto->ID);
         if (!holder)
         {
-            // cast absent spells that may be missing due to shapeshift form dependency
-            CastSpell(this, spellProto->ID, true);
             continue;
         }
 
-        Aura* aura = holder->GetAuraByEffectIndex(EFFECT_INDEX_0);
-        if (!aura)
+        for (uint32 i = 0; i < MAX_EFFECT_INDEX; ++i)
         {
-            continue;
+            if (Aura* aura = holder->GetAuraByEffectIndex(SpellEffectIndex(i)))
+            {
+                aura->ApplyModifier(false, false);
+                aura->GetModifier()->m_amount = CalculateSpellDamage(this, spellProto, SpellEffectIndex(i));
+                aura->ApplyModifier(true, false);
+            }
         }
-
-        // recalculate modifier depending on current tree
-        aura->ApplyModifier(false, false);
-        aura->GetModifier()->m_amount = CalculateSpellDamage(this, spellProto, EFFECT_INDEX_0);
-        aura->ApplyModifier(true, false);
     }
 }
 
@@ -6461,29 +6333,6 @@ bool Player::FitArmorSpecializationRules(SpellEntry const * spellProto) const
     if (!spellProto || !spellProto->HasAttribute(SPELL_ATTR_EX8_ARMOR_SPECIALIZATION))
     {
         return true;
-    }
-
-    int i = 0;
-    for (; i < MAX_ARMOR_SPECIALIZATION_SPELLS; ++i)
-    {
-        if (spellProto->ID == armorSpecToTab[i].spellId)
-        {
-            if (!armorSpecToTab[i].tab && m_talentsPrimaryTree[m_activeSpec] == 0 ||
-                armorSpecToTab[i].tab && armorSpecToTab[i].tab != m_talentsPrimaryTree[m_activeSpec])
-                return false;
-
-            break;
-        }
-    }
-
-    if (i == MAX_ARMOR_SPECIALIZATION_SPELLS)
-    {
-        return false;
-    }
-
-    if (!HasSpell(armorSpecToClass[getClass()]))
-    {
-        return false;
     }
 
     if (SpellEquippedItemsEntry const * itemsEntry = spellProto->GetSpellEquippedItems())

@@ -868,6 +868,24 @@ void Spell::EffectActivateSpec(SpellEffectEntry const* /*effect*/)
 }
 
 /**
+ * @brief Unlearns the talent that the client names in the cast request.
+ */
+void Spell::EffectRemoveTalent(SpellEffectEntry const* /*effect*/)
+{
+    if (m_caster->GetTypeId() != TYPEID_PLAYER)
+    {
+        return;
+    }
+
+    Player* player = (Player*)m_caster;
+    if (PlayerTalent const* talent = player->GetKnownTalentById(m_glyphIndex))
+    {
+        player->removeSpell(talent->talentEntry->SpellID, false, false);
+        player->SendTalentsInfoData(false);
+    }
+}
+
+/**
  * @brief Sets the player's homebind location to the current position.
  *
  * @param effect The bind effect index.
@@ -1143,7 +1161,6 @@ void Spell::EffectCreateTamedPet(SpellEffectEntry const* effect)
     newTamedPet->InitStatsForLevel(unitTarget->getLevel());
     newTamedPet->InitPetCreateSpells();
     newTamedPet->InitLevelupSpellsForLevel();
-    newTamedPet->InitTalentForLevel();
 
     newTamedPet->SetByteFlag(UNIT_FIELD_BYTES_2, 2, UNIT_CAN_BE_RENAMED);
     newTamedPet->SetByteFlag(UNIT_FIELD_BYTES_2, 2, UNIT_CAN_BE_ABANDONED);

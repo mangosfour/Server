@@ -273,6 +273,14 @@ set_target_properties(mop_respec_packets_test PROPERTIES CXX_STANDARD 17 CXX_STA
 target_link_libraries(mop_respec_packets_test PRIVATE game)
 add_test(NAME mop_respec_packets COMMAND mop_respec_packets_test)
 
+add_executable(mop_talent_packets_test mop_talent_packets_test.cpp)
+target_include_directories(mop_talent_packets_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/..
+    ${CMAKE_SOURCE_DIR}/src/shared)
+set_target_properties(mop_talent_packets_test PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+target_link_libraries(mop_talent_packets_test PRIVATE game)
+add_test(NAME mop_talent_packets COMMAND mop_talent_packets_test)
+
 add_executable(mop_party_stats_packets_test mop_party_stats_packets_test.cpp)
 target_include_directories(mop_party_stats_packets_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/..
