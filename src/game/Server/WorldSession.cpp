@@ -459,6 +459,7 @@ static bool IsEnterWorldConverted(uint16 opcode)
         case SMSG_UPDATE_INSTANCE_ENCOUNTER_UNIT:  // MopCompactPackets::BuildInstanceEncounter
         case SMSG_SET_RAID_DIFFICULTY:             // MopCompactPackets::BuildSetRaidDifficulty
         case SMSG_SET_DUNGEON_DIFFICULTY:          // MopCompactPackets::BuildSetDungeonDifficulty
+        case SMSG_TRAINER_LIST:                     // MopTrainerPackets::BuildList
         case SMSG_TRAINER_BUY_FAILED:               // MopTrainerBuyFailed::Build
         case SMSG_GM_TICKET_UPDATE:                 // MopGMTicketPackets::BuildUpdate
         case SMSG_GMTICKET_GETTICKET:               // MopGMTicketPackets::BuildGetTicket
