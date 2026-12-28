@@ -100,6 +100,9 @@ TalentSpellPos const* GetTalentSpellPos(uint32 spellId);
 SpellEffectEntry const* GetSpellEffectEntry(uint32 spellId, SpellEffectIndex effect);
 /// All costs of a spell, or NULL if it has none
 SpellPowerList const* GetSpellPowerList(uint32 spellId);
+
+/// How the value of a spell effect grows with the level, NULL if it does not
+SpellEffectScalingEntry const* GetSpellEffectScaling(uint32 effectId);
 void RegisterCustomSpellEffect(uint32 spellId, SpellEffectIndex index, SpellEffectEntry const* effect);
 
 int32 GetAreaFlagByAreaID(uint32 area_id);                  // -1 if not found

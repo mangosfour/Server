@@ -212,6 +212,7 @@ DBCStorage <SpellCategoriesEntry> sSpellCategoriesStore(SpellCategoriesEntryfmt)
 DBCStorage <SpellClassOptionsEntry> sSpellClassOptionsStore(SpellClassOptionsEntryfmt);
 DBCStorage <SpellCooldownsEntry> sSpellCooldownsStore(SpellCooldownsEntryfmt);
 DBCStorage <SpellEffectEntry> sSpellEffectStore(SpellEffectEntryfmt);
+static DBCStorage <SpellEffectScalingEntry> sSpellEffectScalingStore(SpellEffectScalingEntryfmt);
 DBCStorage <SpellEquippedItemsEntry> sSpellEquippedItemsStore(SpellEquippedItemsEntryfmt);
 DBCStorage <SpellInterruptsEntry> sSpellInterruptsStore(SpellInterruptsEntryfmt);
 DBCStorage <SpellLevelsEntry> sSpellLevelsStore(SpellLevelsEntryfmt);
@@ -224,6 +225,7 @@ DBCStorage <SpellTotemsEntry> sSpellTotemsStore(SpellTotemsEntryfmt);
 
 SpellEffectMap sSpellEffectMap;
 static SpellPowerMap sSpellPowerMap;
+static std::unordered_map<uint32, SpellEffectScalingEntry const*> sSpellEffectScalingMap;
 
 DBCStorage <SpellCastTimesEntry> sSpellCastTimesStore(SpellCastTimefmt);
 DBCStorage <SpellDifficultyEntry> sSpellDifficultyStore(SpellDifficultyfmt);
@@ -958,6 +960,16 @@ void LoadDBCStores(const std::string& dataPath)
                        spellEffectTierDropped, spellEffectBasePreferred);
     }
 
+    LoadDBC(availableDbcLocales,bar,bad_dbc_files,sSpellEffectScalingStore,  dbcPath,"SpellEffectScaling.dbc");
+    for (uint32 i = 0; i < sSpellEffectScalingStore.GetNumRows(); ++i)
+    {
+        SpellEffectScalingEntry const* scaling = sSpellEffectScalingStore.LookupEntry(i);
+        if (scaling && scaling->Multiplier != 0.0f)
+        {
+            sSpellEffectScalingMap[scaling->SpellEffectID] = scaling;
+        }
+    }
+
     LoadDBC(availableDbcLocales,bar,bad_dbc_files,sSpellEquippedItemsStore,  dbcPath,"SpellEquippedItems.dbc");
     LoadDBC(availableDbcLocales,bar,bad_dbc_files,sSpellInterruptsStore,     dbcPath,"SpellInterrupts.dbc");
     LoadDBC(availableDbcLocales,bar,bad_dbc_files,sSpellLevelsStore,         dbcPath,"SpellLevels.dbc");
@@ -1367,6 +1379,12 @@ TalentSpellPos const* GetTalentSpellPos(uint32 spellId)
     }
 
     return &itr->second;
+}
+
+SpellEffectScalingEntry const* GetSpellEffectScaling(uint32 effectId)
+{
+    std::unordered_map<uint32, SpellEffectScalingEntry const*>::const_iterator itr = sSpellEffectScalingMap.find(effectId);
+    return itr != sSpellEffectScalingMap.end() ? itr->second : NULL;
 }
 
 SpellPowerList const* GetSpellPowerList(uint32 spellId)
