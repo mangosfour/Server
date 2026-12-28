@@ -1426,6 +1426,7 @@ class SpellMgr
         uint32 GetProfessionSpellMinLevel(uint32 spellId);
 
         bool IsSkillBonusSpell(uint32 spellId) const;
+        bool IsReplacingPrevRank(uint32 spellId) const;
 
         // Spell correctness for client using
         static bool IsSpellValid(SpellEntry const* spellInfo, Player* pl = NULL, bool msg = true);

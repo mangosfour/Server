@@ -1815,7 +1815,7 @@ struct SkillLineAbilityEntry
     uint32    RaceMask;                                     // 3        m_raceMask
     uint32    ClassMask;                                    // 4        m_classMask
     uint32    MinSkillLineRank;                              // 5        m_minSkillLineRank  (was req_skill_value)
-    uint32    SupercedesSpell;                              // 6        m_supercededBySpell  (was forward_spellid)
+    uint32    SupercedesSpell;                              // 6        m_supercedesSpell, the previous rank (4.x: the next one, forward_spellid)
     uint32    AcquireMethod;                              // 7        m_acquireMethod  (was learnOnGetSkill)
     uint32    TrivialSkillLineRankHigh;                                    // 8        m_trivialSkillLineRankHigh  (was max_value)
     uint32    TrivialSkillLineRankLow;                                    // 9        m_trivialSkillLineRankLow  (was min_value)

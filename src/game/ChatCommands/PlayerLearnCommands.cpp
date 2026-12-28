@@ -1146,7 +1146,7 @@ void ChatHandler::HandleLearnSkillRecipesHelper(Player* player, uint32 skill_id)
         }
 
         // not high rank
-        if (skillLine->SupercedesSpell)
+        if (sSpellMgr.GetSpellChainNext().count(skillLine->Spell))
         {
             continue;
         }
