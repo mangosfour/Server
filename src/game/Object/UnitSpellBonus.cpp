@@ -94,12 +94,17 @@ int32 Unit::SpellBonusWithCoeffs(SpellEntry const* spellProto, int32 total, int3
     else if (SpellBonusEntry const* bonus = sSpellMgr.GetSpellBonusData(spellProto->ID))
     {
         coeff = damagetype == DOT ? bonus->dot_damage : bonus->direct_damage;
+        float ap_bonus = damagetype == DOT ? bonus->ap_dot_bonus : bonus->ap_bonus;
+
+        // a negative value in the table means that the bonus is not set
+        if (coeff < 0.0f)
+        {
+            coeff = CalculateDefaultCoefficient(spellProto, damagetype) * defCoeffMod;
+        }
 
         // apply ap bonus at done part calculation only (it flat total mod so common with taken)
-        if (donePart && (bonus->ap_bonus || bonus->ap_dot_bonus))
+        if (donePart && ap_bonus > 0.0f)
         {
-            float ap_bonus = damagetype == DOT ? bonus->ap_dot_bonus : bonus->ap_bonus;
-
             // Impurity
             if (GetTypeId() == TYPEID_PLAYER && spellProto->GetSpellFamilyName() == SPELLFAMILY_DEATHKNIGHT)
             {
