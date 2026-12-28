@@ -249,6 +249,11 @@ void Player::SendLoot(ObjectGuid guid, LootType loot_type)
                 }
                 go->SetLootState(GO_ACTIVATED);
             }
+            // filled when somebody else opened it: add what only this player may take
+            else if (go->GetGoType() == GAMEOBJECT_TYPE_CHEST && !goInfo->chest.groupLootRules)
+            {
+                loot->FillNotNormalLootFor(this);
+            }
 
             if (go->getLootState() == GO_ACTIVATED && go->GetGoType() == GAMEOBJECT_TYPE_CHEST && go->GetGOInfo()->chest.groupLootRules)
             {
