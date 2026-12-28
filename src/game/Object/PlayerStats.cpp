@@ -202,15 +202,15 @@ float Player::GetMeleeCritFromAgility()
 
     if (level > GT_MAX_LEVEL) level = GT_MAX_LEVEL;
 
-    GtChanceToMeleeCritBaseEntry const* critBase  = sGtChanceToMeleeCritBaseStore.LookupEntry(pclass - 1);
+    GtChanceToMeleeCritBaseEntry const* critBase  = sGtChanceToMeleeCritBaseStore.LookupEntry((pclass - 1) * GT_MAX_LEVEL + level - 1);
     GtChanceToMeleeCritEntry     const* critRatio = sGtChanceToMeleeCritStore.LookupEntry((pclass - 1) * GT_MAX_LEVEL + level - 1);
-    if (critBase == NULL || critRatio == NULL)
+    if (critBase == NULL || critRatio == NULL || critRatio->Data <= 0.0f)
     {
         return 0.0f;
     }
 
-    float crit = critBase->Data + GetStat(STAT_AGILITY) * critRatio->Data;
-    return crit * 100.0f;
+    // in 5.x the ratio is the agility needed for 1%
+    return critBase->Data * 100.0f + GetStat(STAT_AGILITY) / critRatio->Data;
 }
 
 /**
@@ -237,7 +237,7 @@ void Player::GetDodgeFromAgility(float& diminishing, float& nondiminishing)
         0.021080f, // Shaman
         0.036587f, // Mage
         0.024211f, // Warlock
-        0.0f,      // ??
+        0.056097f, // Monk
         0.056097f  // Druid
     };
     // Crit/agility to dodge/agility coefficient multipliers; 3.2.0 increased required agility by 15%
@@ -252,7 +252,7 @@ void Player::GetDodgeFromAgility(float& diminishing, float& nondiminishing)
         1.60f / 1.15f,  // Shaman
         1.00f / 1.15f,  // Mage
         0.97f / 1.15f,  // Warlock (?)
-        0.0f,           // ??
+        2.00f / 1.15f,  // Monk
         2.00f / 1.15f   // Druid
     };
 
@@ -263,7 +263,7 @@ void Player::GetDodgeFromAgility(float& diminishing, float& nondiminishing)
 
     // Dodge per agility is proportional to crit per agility, which is available from DBC files
     GtChanceToMeleeCritEntry  const* dodgeRatio = sGtChanceToMeleeCritStore.LookupEntry((pclass - 1) * GT_MAX_LEVEL + level - 1);
-    if (dodgeRatio == NULL || pclass > MAX_CLASSES)
+    if (dodgeRatio == NULL || dodgeRatio->Data <= 0.0f || pclass > MAX_CLASSES)
     {
         return;
     }
@@ -272,8 +272,9 @@ void Player::GetDodgeFromAgility(float& diminishing, float& nondiminishing)
     float base_agility = GetCreateStat(STAT_AGILITY) * m_auraModifiersGroup[UNIT_MOD_STAT_START + STAT_AGILITY][BASE_PCT];
     float bonus_agility = GetStat(STAT_AGILITY) - base_agility;
     // calculate diminishing (green in char screen) and non-diminishing (white) contribution
-    diminishing += 100.0f * bonus_agility * dodgeRatio->Data * crit_to_dodge[pclass - 1];
-    nondiminishing += 100.0f * (dodge_base[pclass - 1] + base_agility * dodgeRatio->Data * crit_to_dodge[pclass - 1]);
+    // in 5.x the ratio is the agility needed for 1%
+    diminishing += bonus_agility / dodgeRatio->Data * crit_to_dodge[pclass - 1];
+    nondiminishing += 100.0f * dodge_base[pclass - 1] + base_agility / dodgeRatio->Data * crit_to_dodge[pclass - 1];
 }
 
 void Player::GetParryFromStrength(float& diminishing, float& nondiminishing)
@@ -303,15 +304,15 @@ float Player::GetSpellCritFromIntellect()
 
     if (level > GT_MAX_LEVEL) level = GT_MAX_LEVEL;
 
-    GtChanceToSpellCritBaseEntry const* critBase  = sGtChanceToSpellCritBaseStore.LookupEntry(pclass - 1);
+    GtChanceToSpellCritBaseEntry const* critBase  = sGtChanceToSpellCritBaseStore.LookupEntry((pclass - 1) * GT_MAX_LEVEL + level - 1);
     GtChanceToSpellCritEntry     const* critRatio = sGtChanceToSpellCritStore.LookupEntry((pclass - 1) * GT_MAX_LEVEL + level - 1);
-    if (critBase == NULL || critRatio == NULL)
+    if (critBase == NULL || critRatio == NULL || critRatio->Data <= 0.0f)
     {
         return 0.0f;
     }
 
-    float crit = critBase->Data + GetStat(STAT_INTELLECT) * critRatio->Data;
-    return crit * 100.0f;
+    // in 5.x the ratio is the intellect needed for 1%
+    return critBase->Data * 100.0f + GetStat(STAT_INTELLECT) / critRatio->Data;
 }
 
 float Player::GetRatingMultiplier(CombatRating cr) const
