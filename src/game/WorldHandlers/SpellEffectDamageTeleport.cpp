@@ -778,6 +778,13 @@ void Spell::EffectClearQuest(SpellEffectEntry const* effect)
     player->ClearQuestRewardStatus(quest_id);
 }
 
+/**
+ * @brief Makes the current unit target cast another spell on itself.
+ *
+ * SPELL_EFFECT_FORCE_CAST_WITH_VALUE also hands the effect's value to that spell.
+ *
+ * @param effect The effect entry providing the forced spell id.
+ */
 void Spell::EffectForceCast(SpellEffectEntry const* effect)
 {
     if (!unitTarget)
@@ -785,8 +792,35 @@ void Spell::EffectForceCast(SpellEffectEntry const* effect)
         return;
     }
 
-    DEBUG_FILTER_LOG(LOG_FILTER_SPELL_CAST, "Spell ScriptStart spellid %u in EffectDummy", m_spellInfo->ID);
+    DEBUG_FILTER_LOG(LOG_FILTER_SPELL_CAST, "Spell ScriptStart spellid %u in EffectForceCast", m_spellInfo->ID);
     m_caster->GetMap()->ScriptsStart(DBS_ON_SPELL, m_spellInfo->ID, m_caster, unitTarget);
+
+    uint32 triggered_spell_id = effect->EffectTriggerSpell;
+    SpellEntry const* spellInfo = sSpellStore.LookupEntry(triggered_spell_id);
+    if (!spellInfo)
+    {
+        sLog.outError("EffectForceCast of spell %u: triggering unknown spell id %u", m_spellInfo->ID, triggered_spell_id);
+        return;
+    }
+
+    // The target is the caster, a taunt or a possession depends on that. Only
+    // summons and stacks stay with the original caster: its script waits for the
+    // summons, and an aura of another caster would replace the stack.
+    ObjectGuid originalCaster;
+    if (IsSpellHaveEffect(spellInfo, SPELL_EFFECT_SUMMON) || spellInfo->GetStackAmount())
+    {
+        originalCaster = m_originalCasterGUID;
+    }
+
+    if (effect->Effect == SPELL_EFFECT_FORCE_CAST_WITH_VALUE)
+    {
+        int32 bp = damage;
+        unitTarget->CastCustomSpell(unitTarget, spellInfo, &bp, &bp, &bp, true, NULL, NULL, originalCaster, m_spellInfo);
+    }
+    else
+    {
+        unitTarget->CastSpell(unitTarget, spellInfo, true, NULL, NULL, originalCaster, m_spellInfo);
+    }
 }
 
 /**
