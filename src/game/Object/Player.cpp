@@ -832,12 +832,13 @@ bool Player::Create(uint32 guidlow, const std::string& name, uint8 race, uint8 c
 
             uint32 item_id = oEntry->ItemID[j];
 
-            // Skip Pandaren starting weapons that should be obtained from
-            // Weapon Rack gameobjects via "The Lesson of the Iron Bough" quest
+            // Skip Pandaren starting weapons, shields and held items that should be
+            // obtained from Weapon Rack gameobjects via "The Lesson of the Iron Bough" quest
             if (getRace() == RACE_PANDAREN_NEUTRAL)
             {
                 ItemPrototype const* iCheck = ObjectMgr::GetItemPrototype(item_id);
-                if (iCheck && iCheck->Class == ITEM_CLASS_WEAPON)
+                if (iCheck && (iCheck->Class == ITEM_CLASS_WEAPON ||
+                               iCheck->InventoryType == INVTYPE_SHIELD || iCheck->InventoryType == INVTYPE_HOLDABLE))
                 {
                     continue;
                 }
