@@ -1676,6 +1676,21 @@ bool SpellMgr::canStackSpellRanksInSpellBook(SpellEntry const* spellInfo) const
         return false;
     }
 
+    // in 5.4.8 a spell replaces the prev rank that its skill ability names
+    if (IsReplacingPrevRank(spellInfo->ID))
+    {
+        return false;
+    }
+    // or it is itself replaced by its next rank
+    for (SpellChainMapNext::const_iterator itr = mSpellChainsNext.lower_bound(spellInfo->ID);
+            itr != mSpellChainsNext.upper_bound(spellInfo->ID); ++itr)
+    {
+        if (IsReplacingPrevRank(itr->second))
+        {
+            return false;
+        }
+    }
+
     // All stance spells. if any better way, change it.
     for (int i = 0; i < MAX_EFFECT_INDEX; ++i)
     {
@@ -2855,6 +2870,30 @@ bool SpellMgr::IsSkillBonusSpell(uint32 spellId) const
         }
 
         if (pAbility->MinSkillLineRank > 0)
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * @brief Checks whether a spell takes the place of its previous rank.
+ *
+ * In 5.4.8 that is true for the ranks that skill abilities list, but not for
+ * the ones that only `spell_chain` lists, such as the paladin's mounts.
+ *
+ * @param spellId The spell identifier to inspect.
+ * @return true if a skill ability names a spell that this one replaces; otherwise, false.
+ */
+bool SpellMgr::IsReplacingPrevRank(uint32 spellId) const
+{
+    SkillLineAbilityMapBounds bounds = GetSkillLineAbilityMapBounds(spellId);
+
+    for (SkillLineAbilityMap::const_iterator itr = bounds.first; itr != bounds.second; ++itr)
+    {
+        if (itr->second->SupercedesSpell)
         {
             return true;
         }

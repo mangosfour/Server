@@ -177,66 +177,67 @@ void SpellMgr::LoadSpellChains()
                 continue;
             }
 
-            // some forward spells not exist and can be ignored (some outdated data)
+            // some spells not exist and can be ignored (some outdated data)
             SpellEntry const* spell_entry = sSpellStore.LookupEntry(spell_id);
             if (!spell_entry)                               // no cases
             {
                 continue;
             }
 
-            // ignore spell without forwards (non ranked or missing info in skill abilities)
-            uint32 forward_id = ab_itr->second->SupercedesSpell;
-            if (!forward_id)
+            // in 5.4.8 a spell names the prev rank that it replaces, older clients named the next rank instead
+            // ignore spell without prev rank (first rank, non ranked or missing info in skill abilities)
+            uint32 prev_id = ab_itr->second->SupercedesSpell;
+            if (!prev_id)
             {
                 continue;
             }
 
-            // some forward spells not exist and can be ignored (some outdated data)
-            SpellEntry const* forward_entry = sSpellStore.LookupEntry(forward_id);
-            if (!forward_entry)
+            // some prev ranks not exist and can be ignored (some outdated data)
+            SpellEntry const* prev_entry = sSpellStore.LookupEntry(prev_id);
+            if (!prev_entry)
             {
                 continue;
             }
 
-            // some forward spells still exist but excluded from real use as ranks and not listed in skill abilities now
-            SkillLineAbilityMapBounds bounds = mSkillLineAbilityMap.equal_range(forward_id);
+            // some prev ranks still exist but excluded from real use as ranks and not listed in skill abilities now
+            SkillLineAbilityMapBounds bounds = mSkillLineAbilityMap.equal_range(prev_id);
             if (bounds.first == bounds.second)
             {
                 continue;
             }
 
             // spell already listed in chains store
-            SpellChainMap::const_iterator chain_itr = mSpellChains.find(forward_id);
+            SpellChainMap::const_iterator chain_itr = mSpellChains.find(spell_id);
             if (chain_itr != mSpellChains.end())
             {
-                MANGOS_ASSERT(chain_itr->second.prev == spell_id && "Conflicting data in talents or spell abilities dbc");
+                MANGOS_ASSERT(chain_itr->second.prev == prev_id && "Conflicting data in talents or spell abilities dbc");
                 continue;
             }
 
             // spell already listed in prev ranks store
-            AbilitySpellPrevMap::const_iterator prev_itr = prevRanks.find(forward_id);
+            AbilitySpellPrevMap::const_iterator prev_itr = prevRanks.find(spell_id);
             if (prev_itr != prevRanks.end())
             {
-                MANGOS_ASSERT(prev_itr->second == spell_id && "Conflicting data in talents or spell abilities dbc");
+                MANGOS_ASSERT(prev_itr->second == prev_id && "Conflicting data in talents or spell abilities dbc");
                 continue;
             }
 
             // prev rank listed in main chain table (can fill correct data directly)
-            SpellChainMap::const_iterator prev_chain_itr = mSpellChains.find(spell_id);
+            SpellChainMap::const_iterator prev_chain_itr = mSpellChains.find(prev_id);
             if (prev_chain_itr != mSpellChains.end())
             {
                 SpellChainNode node;
-                node.prev  = spell_id;
+                node.prev  = prev_id;
                 node.first = prev_chain_itr->second.first;
                 node.rank  = prev_chain_itr->second.rank + 1;
                 node.req   = 0;
 
-                mSpellChains[forward_id] = node;
+                mSpellChains[spell_id] = node;
                 continue;
             }
 
             // need temporary store for later rank calculation
-            prevRanks[forward_id] = spell_id;
+            prevRanks[spell_id] = prev_id;
         }
 
         while (!prevRanks.empty())
