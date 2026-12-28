@@ -359,6 +359,8 @@ uint32 Unit::GetCreateMaxPowers(Powers power) const
             return GetTypeId() == TYPEID_PLAYER && ((Player const*)this)->getClass() == CLASS_PALADIN ? POWER_HOLY_POWER_DEFAULT : 0;
         case POWER_SOUL_SHARDS:
             return GetTypeId() == TYPEID_PLAYER && ((Player const*)this)->getClass() == CLASS_WARLOCK ? POWER_SOUL_SHARDS_DEFAULT : 0;
+        case POWER_CHI:
+            return GetTypeId() == TYPEID_PLAYER && ((Player const*)this)->getClass() == CLASS_MONK ? POWER_CHI_DEFAULT : 0;
         default:
             return GetCreatePowers(power);
     }
