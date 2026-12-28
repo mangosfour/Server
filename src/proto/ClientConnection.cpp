@@ -115,9 +115,7 @@ namespace proto
 
         if (postCrypt)
         {
-            // The cipher is a stream: two threads encrypting headers concurrently would
-            // interleave the keystream and desynchronise the client for good.
-            std::lock_guard<std::mutex> lock(m_cryptSendLock);
+            // The cipher is a stream: SendPacket() holds m_cryptSendLock here.
             if (!m_crypt.EncryptSend(header, sizeof(header)))
             {
                 // The header is UNDEFINED on an EVP failure (may be partially written).
@@ -560,18 +558,24 @@ namespace proto
         }
 
         bool fatal = false;
-        std::vector<uint8_t> wire = EncodeForSend(packet, fatal);
+        {
+            // Encrypting the header and queueing the packet are one step. The client
+            // decrypts the headers in the order they arrive, so if another thread's
+            // packet, encrypted later, were queued first, every header from there on
+            // would be garbage to it. Two map threads do send to one player at once:
+            // Group::UpdatePlayerOutOfRange reaches the members on all other maps.
+            std::lock_guard<std::mutex> lock(m_cryptSendLock);
+            std::vector<uint8_t> const wire = EncodeForSend(packet, fatal);
+            if (!fatal && !wire.empty())    // empty: dropped, opcode not framable in MoP (hazard H2)
+            {
+                m_sender(wire.data(), wire.size());
+            }
+        }
+
         if (fatal)
         {
             Close();
-            return;
         }
-        if (wire.empty())
-        {
-            return;   // dropped: opcode not framable in MoP (hazard H2)
-        }
-
-        m_sender(wire.data(), wire.size());
     }
 
     void ClientConnection::Close()
