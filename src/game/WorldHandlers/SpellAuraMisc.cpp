@@ -84,6 +84,7 @@ void Aura::HandleShapeshiftBoosts(bool apply)
     uint32 spellId2 = 0;
     uint32 HotWSpellId = 0;
     uint32 MasterShaperSpellId = 0;
+    std::vector<uint32> morePassives;                       // further passives that belong to the form
 
     ShapeshiftForm form = ShapeshiftForm(GetModifier()->m_miscvalue);
 
@@ -93,6 +94,7 @@ void Aura::HandleShapeshiftBoosts(bool apply)
     {
         case FORM_CAT:
             spellId1 = 3025;
+            morePassives = { 48629, 106840, 113636 };       // the cat versions of Mangle, Swipe, Thrash and others; faster movement
             HotWSpellId = 24900;
             MasterShaperSpellId = 48420;
             break;
@@ -110,6 +112,7 @@ void Aura::HandleShapeshiftBoosts(bool apply)
         case FORM_BEAR:
             spellId1 = 1178;
             spellId2 = 21178;
+            morePassives = { 106829, 106899 };              // the bear versions of Mangle, Thrash, Skull Bash and others
             HotWSpellId = 24899;
             MasterShaperSpellId = 48418;
             break;
@@ -189,6 +192,10 @@ void Aura::HandleShapeshiftBoosts(bool apply)
             if(target->GetTypeId() == TYPEID_PLAYER)
                 ((Player*)target)->RemoveSpellCooldown(spellId2);
             target->CastSpell(target, spellId2, true, NULL, this);
+        }
+        for (uint32 passive : morePassives)
+        {
+            target->CastSpell(target, passive, true, NULL, this);
         }
 
         if (target->GetTypeId() == TYPEID_PLAYER)
@@ -337,6 +344,10 @@ void Aura::HandleShapeshiftBoosts(bool apply)
         if (spellId2)
         {
             target->RemoveAurasDueToSpell(spellId2);
+        }
+        for (uint32 passive : morePassives)
+        {
+            target->RemoveAurasDueToSpell(passive);
         }
         if (MasterShaperSpellId)
         {
