@@ -3096,6 +3096,25 @@ void Unit::ModifyAuraState(AuraState flag, bool apply)
                     }
                 }
             }
+            else if (((Creature*)this)->IsPet())
+            {
+                // Cornered; a cast can change the spells, so not while going through them
+                std::vector<uint32> spells;
+                for (PetSpellMap::const_iterator itr = ((Pet*)this)->m_spells.begin(); itr != ((Pet*)this)->m_spells.end(); ++itr)
+                {
+                    SpellEntry const* spellInfo = sSpellStore.LookupEntry(itr->first);
+                    if (itr->second.state != PETSPELL_REMOVED && spellInfo && IsPassiveSpell(spellInfo) &&
+                        AuraState(spellInfo->GetCasterAuraState()) == flag)
+                    {
+                        spells.push_back(itr->first);
+                    }
+                }
+
+                for (std::vector<uint32>::const_iterator itr = spells.begin(); itr != spells.end(); ++itr)
+                {
+                    CastSpell(this, *itr, true);
+                }
+            }
         }
     }
     else

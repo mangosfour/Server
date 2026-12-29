@@ -588,6 +588,8 @@ void Pet::InitLevelupSpellsForLevel()
 {
     uint32 level = getLevel();
 
+    LearnSpecializationSpells();
+
     if (PetLevelupSpellSet const* levelupSpells = GetCreatureInfo()->Family ? sSpellMgr.GetPetLevelupSpellList(GetCreatureInfo()->Family) : NULL)
     {
         // PetLevelupSpellSet ordered by levels, process in reversed order
@@ -631,6 +633,120 @@ void Pet::InitLevelupSpellsForLevel()
             }
         }
     }
+}
+
+/**
+ * @brief Gives the pet of a hunter another specialization, with the spells that belong to it.
+ *
+ * @param specializationId The specialization (ChrSpecialization.dbc).
+ * @return True if the pet can have it.
+ */
+bool Pet::SetSpecialization(uint32 specializationId)
+{
+    ChrSpecializationEntry const* specialization = sChrSpecializationStore.LookupEntry(specializationId);
+    if (!specialization || specialization->ClassID || getPetType() != HUNTER_PET)
+    {
+        return false;
+    }
+
+    if (specializationId != m_specialization)
+    {
+        SpecializationSpellList const* lost = GetSpecializationSpells(m_specialization);
+        m_specialization = specializationId;
+        if (lost)
+        {
+            for (SpecializationSpellList::const_iterator itr = lost->begin(); itr != lost->end(); ++itr)
+            {
+                unlearnSpell((*itr)->SpellID, false);
+            }
+        }
+    }
+
+    LearnSpecializationSpells();
+    return true;
+}
+
+/**
+ * @brief Learns the spells of the specialization. A pet without one gets that of its family.
+ */
+void Pet::LearnSpecializationSpells()
+{
+    if (getPetType() != HUNTER_PET)
+    {
+        return;
+    }
+
+    if (!m_specialization)
+    {
+        CreatureFamilyEntry const* family = sCreatureFamilyStore.LookupEntry(GetCreatureInfo()->Family);
+        for (uint32 i = 0; family && i < sChrSpecializationStore.GetNumRows(); ++i)
+        {
+            ChrSpecializationEntry const* specialization = sChrSpecializationStore.LookupEntry(i);
+            if (specialization && !specialization->ClassID && int32(specialization->PetTalentType) == family->PetTalentType)
+            {
+                m_specialization = specialization->ID;
+                break;
+            }
+        }
+    }
+
+    SpecializationSpellList const* spells = GetSpecializationSpells(m_specialization);
+    if (!spells)
+    {
+        return;
+    }
+
+    for (SpecializationSpellList::const_iterator itr = spells->begin(); itr != spells->end(); ++itr)
+    {
+        SpellEntry const* spellInfo = sSpellStore.LookupEntry((*itr)->SpellID);
+        if (getLevel() >= std::max(spellInfo->GetSpellLevel(), spellInfo->GetBaseLevel()))
+        {
+            learnSpell(spellInfo->ID);
+        }
+    }
+}
+
+/**
+ * @brief Brings the dead pet back to life beside its owner.
+ *
+ * @param owner The owner.
+ * @param healthPct The health it gets, in percent of its maximum.
+ */
+void Pet::Revive(Player* owner, int32 healthPct)
+{
+    if (owner->GetDistance(this) >= 2.0f)
+    {
+        float px, py, pz;
+        owner->GetClosePoint(px, py, pz, GetObjectBoundingRadius());
+        ((Unit*)this)->NearTeleportTo(px, py, pz, -owner->GetOrientation());
+    }
+
+    SetUInt32Value(UNIT_DYNAMIC_FLAGS, UNIT_DYNFLAG_NONE);
+    RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_SKINNABLE);
+    SetDeathState(ALIVE);
+    clearUnitState(UNIT_STAT_ALL_STATE);
+    SetHealth(uint32(GetMaxHealth() * (float(healthPct) / 100)));
+
+    AIM_Initialize();
+
+    // the action bar is not removed at death, so it is not sent again
+    SavePetToDB(PET_SAVE_AS_CURRENT);
+}
+
+/**
+ * @brief Brings the dead pet back to life, if it knows how and did not do so a short time ago.
+ */
+void Pet::UseHeartOfThePhoenix()
+{
+    Unit* owner = GetOwner();
+    if (IsAlive() || !owner || owner->GetTypeId() != TYPEID_PLAYER || !owner->IsAlive() || !HasSpell(55709) || HasSpellCooldown(55709))
+    {
+        return;
+    }
+
+    Revive((Player*)owner, 100);
+    AddCreatureSpellCooldown(55709);
+    CastSpell(this, 55711, true);                           // Weakened Heart
 }
 
 /**

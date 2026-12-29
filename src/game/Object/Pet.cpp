@@ -47,7 +47,7 @@
  */
 Pet::Pet(PetType type) :
     Creature(CREATURE_SUBTYPE_PET),
-    m_resetTalentsCost(0), m_resetTalentsTime(0),
+    m_resetTalentsCost(0), m_specialization(0), m_resetTalentsTime(0),
     m_removed(false),  m_petType(type), m_duration(0),
     m_bonusdamage(0), m_petSlot(-1), m_auraUpdateMask(0), m_loading(false),
     m_declinedname(NULL), m_transport(NULL), m_petModeFlags(PET_MODE_DEFAULT), m_retreating(false),

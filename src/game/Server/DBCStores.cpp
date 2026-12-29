@@ -1044,7 +1044,8 @@ void LoadDBCStores(const std::string& dataPath)
     for (uint32 i = 0; i < sChrSpecializationStore.GetNumRows(); ++i)
     {
         ChrSpecializationEntry const* entry = sChrSpecializationStore.LookupEntry(i);
-        if (entry && entry->ClassID && entry->ClassID < MAX_CLASSES && entry->OrderIndex < MAX_CLASS_SPECIALIZATIONS)
+        // class 0: the pets of hunters
+        if (entry && entry->ClassID < MAX_CLASSES && entry->OrderIndex < MAX_CLASS_SPECIALIZATIONS)
         {
             sClassSpecializations[entry->ClassID][entry->OrderIndex] = entry;
         }

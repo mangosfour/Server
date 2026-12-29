@@ -223,6 +223,22 @@ namespace MopPetPackets
         return true;
     }
 
+    /**
+     * CMSG_SET_PET_SPECIALIZATION. The order is that of the client (Wow.exe sub_6937B8).
+     *
+     * @param in The packet.
+     * @param pet The pet.
+     * @return The place of the specialization in the window, from 0.
+     */
+    inline uint32 ReadSetSpecialization(WorldPacket& in, ObjectGuid& pet)
+    {
+        uint32 index;
+        in >> index;
+        in.ReadGuidMask<5, 7, 3, 0, 6, 4, 1, 2>(pet);
+        in.ReadGuidBytes<7, 5, 4, 3, 0, 2, 6, 1>(pet);
+        return index;
+    }
+
     inline void BuildMode(WorldPacket& out, ObjectGuid guid, uint32 modeFlags)
     {
         // The 18414 local-pet reader consumes all GUID mask bits first, then
@@ -437,6 +453,11 @@ class Pet : public Creature
         bool learnSpell(uint32 spell_id);
         void learnSpellHighRank(uint32 spellid);
         void InitLevelupSpellsForLevel();
+        uint32 GetSpecialization() const { return m_specialization; }
+        bool SetSpecialization(uint32 specializationId);
+        void LearnSpecializationSpells();
+        void Revive(Player* owner, int32 healthPct);
+        void UseHeartOfThePhoenix();
         bool unlearnSpell(uint32 spell_id, bool learn_prev, bool clear_ab = true);
         bool removeSpell(uint32 spell_id, bool learn_prev, bool clear_ab = true);
         void CleanupActionBar();
@@ -484,6 +505,7 @@ class Pet : public Creature
 
 
         uint32  m_resetTalentsCost;
+        uint32 m_specialization;                            // ChrSpecialization.dbc, 0 for all but the pets of hunters
         time_t  m_resetTalentsTime;
 
         const uint64& GetAuraUpdateMask() const { return m_auraUpdateMask; }
