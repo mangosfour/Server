@@ -1803,6 +1803,17 @@ bool SpellMgr::IsNoStackSpellDueToSpell(uint32 spellId_1, uint32 spellId_2) cons
         return false;
     }
 
+    // Each kind of invisibility is seen by an aura of its own, and most of these share one icon
+    SpellEffectEntry const* detect1 = spellInfo_1->GetSpellEffect(EFFECT_INDEX_0);
+    SpellEffectEntry const* detect2 = spellInfo_2->GetSpellEffect(EFFECT_INDEX_0);
+    if (detect1 && detect2 &&
+        detect1->EffectAura == SPELL_AURA_MOD_INVISIBILITY_DETECTION &&
+        detect2->EffectAura == SPELL_AURA_MOD_INVISIBILITY_DETECTION &&
+        detect1->EffectMiscValue != detect2->EffectMiscValue)
+    {
+        return false;
+    }
+
     // Specific spell family spells
     switch(spellInfo_1->GetSpellFamilyName())
     {
