@@ -554,6 +554,10 @@ void WorldSession::HandleQuestLogRemoveQuest(WorldPacket& recv_data)
 
         _player->SetQuestSlot(slot, 0);
 
+        // The quest was a reason for some of the auras of this place
+        _player->UpdateZoneDependentAuras();
+        _player->UpdateAreaDependentAuras();
+
         _player->GetAchievementMgr().UpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_QUEST_ABANDONED, 1);
     }
 }
