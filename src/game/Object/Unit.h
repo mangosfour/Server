@@ -4185,6 +4185,7 @@ enum PowerDefaults
     POWER_RAGE_DEFAULT              = 1000,
     POWER_FOCUS_DEFAULT             = 100,
     POWER_ENERGY_DEFAULT            = 100,
+    POWER_ENERGY_DEMON              = 200,                  // the pets of warlocks
     POWER_RUNE_DEFAULT              = 8,
     POWER_RUNIC_POWER_DEFAULT       = 1000,
     POWER_HOLY_POWER_DEFAULT        = 3,
@@ -4759,8 +4760,9 @@ class Unit : public WorldObject
 
         static uint32 GetPowerIndexByClass(Powers power, uint32 classId);
         static Powers GetPowerTypeByIndex(uint32 index, uint32 classId);
-        uint32 GetPowerIndex(Powers power) const { return GetPowerIndexByClass(power, getClass()); }
-        Powers getPowerType(uint32 index) const { return GetPowerTypeByIndex(index, getClass()); }
+        bool IsDemonOfWarlock() const;
+        uint32 GetPowerIndex(Powers power) const;
+        Powers getPowerType(uint32 index) const;
 
         /**
          * Gets the attack time until next attack for the given weapon type
@@ -5552,6 +5554,16 @@ class Unit : public WorldObject
             return m_spellAuraHolders.find(spellId) != m_spellAuraHolders.end();
         }
         bool HasAuraOfDifficulty(uint32 spellId) const;
+        int32 GetAuraAmount(uint32 spellId, SpellEffectIndex effIndex) const;
+
+        // UnitMastery.cpp
+        float GetMasteryDamageMod(SpellEntry const* spellProto) const;
+        void AddEchoOfLight(Unit* target, int32 amount);
+        void AddBloodShield(int32 healed);
+        void GainWarlockPower(SpellEntry const* spellProto, bool crit, bool firstTarget);
+        uint32 StaggerDamage(uint32 damage);
+        void ShowStagger(int32 perSecond, int32 left);
+        void ClearStagger();
 
         /**
          * This is overridden in \ref Player::HasSpell, \ref Creature::HasSpell and \ref Pet::HasSpell

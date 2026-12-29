@@ -825,6 +825,7 @@ void Pet::InitStatsForLevel(uint32 petlevel)
                         uint32 val  = (fire > shadow) ? fire : shadow;
 
                         SetBonusDamage(int32(val * 0.15f));
+                        SetPowerType(POWER_ENERGY);
                         // bonusAP += val * 0.57;
                         break;
                     }

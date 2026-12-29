@@ -207,6 +207,12 @@ void Unit::CalculateDamageAbsorbAndResist(Unit* pCaster, SpellSchoolMask schoolM
 
     int32 RemainingDamage = damage - *resist;
 
+    // Stagger: a part of the attack comes later
+    if (schoolMask & SPELL_SCHOOL_MASK_NORMAL && damagetype != DOT && pCaster != this)
+    {
+        RemainingDamage -= int32(StaggerDamage(RemainingDamage));
+    }
+
     // Get unit state (need for some absorb check)
     uint32 unitflag = GetUInt32Value(UNIT_FIELD_FLAGS);
     // Reflect damage spells (not cast any damage spell in aura lookup)

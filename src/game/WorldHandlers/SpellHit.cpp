@@ -239,6 +239,8 @@ void Spell::DoAllEffectOnTarget(TargetInfo* target)
         procEx = createProcExtendMask(&damageInfo, missInfo);
         procVictim |= PROC_FLAG_TAKEN_ANY_DAMAGE;
 
+        caster->GainWarlockPower(m_spellInfo, (procEx & PROC_EX_CRITICAL_HIT) != 0, target->targetGUID == m_UniqueTargetInfo.front().targetGUID);
+
         // Do triggers for unit (reflect triggers passed on hit phase for correct drop charge)
         if (m_canTrigger && missInfo != SPELL_MISS_REFLECT)
         {

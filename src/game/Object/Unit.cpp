@@ -5467,6 +5467,9 @@ void Unit::ProcDamageAndSpellFor(bool isVictim, Unit* pTarget, uint32 procFlag, 
                             case 76669: // Illuminated Healing (Holy Paladin)
                             // Other auras whose case names the spells that set them off
                             case 12846: // Mastery: Ignite
+                            case 76613: // Mastery: Icicles
+                            case 77485: // Mastery: Echo of Light
+                            case 77486: // Mastery: Shadowy Recall
                             case 16196: // Resurgence
                             case 51527: // Static Shock
                             case 51667: // Cut to the Chase
