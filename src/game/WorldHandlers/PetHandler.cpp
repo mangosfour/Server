@@ -68,6 +68,31 @@ void WorldSession::HandleBattlePetRequestJournal(WorldPacket& /*recv_data*/)
 }
 
 /**
+ * @brief Handles the choice of a specialization for the pet of a hunter.
+ *
+ * @param recv_data The packet.
+ */
+void WorldSession::HandleSetPetSpecializationOpcode(WorldPacket& recv_data)
+{
+    ObjectGuid petGuid;
+    uint32 const index = MopPetPackets::ReadSetSpecialization(recv_data, petGuid);
+
+    Pet* pet = _player->GetPet();
+    if (!pet || pet->GetObjectGuid() != petGuid || !pet->IsAlive() || pet->IsInCombat() || _player->IsInCombat() ||
+        _player->getLevel() < MIN_SPECIALIZATION_LEVEL)
+    {
+        return;
+    }
+
+    ChrSpecializationEntry const* specialization = GetClassSpecialization(0, index);
+    if (specialization && pet->SetSpecialization(specialization->ID))
+    {
+        pet->CleanupActionBar();
+        _player->PetSpellInitialize();
+    }
+}
+
+/**
  * @brief Handles pet action bar commands, reactions, and spell casts.
  *
  * @param recv_data The incoming pet action packet.
@@ -111,6 +136,10 @@ void WorldSession::HandlePetAction(WorldPacket& recv_data)
 
     if (!pet->IsAlive())
     {
+        if (spellid == 55709 && flag != ACT_COMMAND && flag != ACT_REACTION && pet->GetObjectGuid().IsPet())
+        {
+            ((Pet*)pet)->UseHeartOfThePhoenix();
+        }
         return;
     }
 

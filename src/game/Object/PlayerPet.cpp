@@ -100,6 +100,7 @@ void Player::PetSpellInitialize()
     MopPetPackets::SpellSnapshot snapshot;
     snapshot.guid = pet->GetObjectGuid();
     snapshot.family = uint16(pet->GetCreatureInfo()->Family);
+    snapshot.specialization = uint16(pet->GetSpecialization());
     snapshot.mode = uint32(charmInfo->GetReactState()) |
         (uint32(charmInfo->GetCommandState()) << 8);
 

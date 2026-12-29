@@ -1878,6 +1878,12 @@ SpellCastResult Spell::CheckCast(bool strict)
  */
 SpellCastResult Spell::CheckPetCast(Unit* target)
 {
+    // Heart of the Phoenix, a dead pet uses it in Pet::UseHeartOfThePhoenix
+    if (m_spellInfo->ID == 55709)
+    {
+        return SPELL_FAILED_CANT_DO_THAT_RIGHT_NOW;
+    }
+
     if (!m_caster->IsAlive())
     {
         return SPELL_FAILED_CASTER_DEAD;
