@@ -880,6 +880,9 @@ void Player::AddQuest(Quest const* pQuest, Object* questGiver)
         itr->second->ApplyOrRemoveSpellIfCan(this, zone, area, true);
     }
 
+    // and some phases too
+    RecalculateQuestPhase(true);
+
     UpdateForQuestWorldObjects();
 
     if (sWorld.getConfig(CONFIG_BOOL_ENABLE_QUEST_TRACKER)) // check if Quest Tracker is enabled
