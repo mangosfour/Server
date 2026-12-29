@@ -1423,6 +1423,28 @@ SpellAuraProcResult Unit::HandleDummyAuraProc(Unit* pVictim, uint32 damage, Aura
                     basepoints[0] /= std::max<int32>(GetSpellAuraMaxTicks(igniteSpell), 1);
                     break;
                 }
+                // Mastery: Icicles
+                case 76613:
+                {
+                    if (effIndex != EFFECT_INDEX_0 || triggerAmount <= 0 || !damage || !procSpell ||
+                        !pVictim || !pVictim->IsAlive() || GetTypeId() != TYPEID_PLAYER)
+                    {
+                        return SPELL_AURA_PROC_FAILED;
+                    }
+
+                    switch (procSpell->ID)
+                    {
+                        case 116:                           // Frostbolt
+                        case 44614:                         // Frostfire Bolt
+                            ((Player*)this)->StoreIcicle(pVictim, std::max(int32(uint64(damage) * triggerAmount / 100), 1));
+                            return SPELL_AURA_PROC_OK;
+                        case 30455:                         // Ice Lance
+                            ((Player*)this)->StartIcicles(pVictim);
+                            return SPELL_AURA_PROC_OK;
+                        default:
+                            return SPELL_AURA_PROC_FAILED;
+                    }
+                }
                 // Glyph of Ice Block
                 case 56372:
                 {
@@ -1674,6 +1696,40 @@ SpellAuraProcResult Unit::HandleDummyAuraProc(Unit* pVictim, uint32 damage, Aura
                 // Energize 0.25% of max. mana
                 pVictim->CastSpell(pVictim, 57669, true, castItem, triggeredByAura);
                 return SPELL_AURA_PROC_OK;                  // no hidden cooldown
+            }
+
+            // Mastery: Echo of Light
+            if (dummySpell->ID == 77485)
+            {
+                if (effIndex != EFFECT_INDEX_0 || triggerAmount <= 0 || !damage || !pVictim || !pVictim->IsAlive())
+                {
+                    return SPELL_AURA_PROC_FAILED;
+                }
+
+                AddEchoOfLight(pVictim, int32(uint64(damage) * triggerAmount / 100));
+                return SPELL_AURA_PROC_OK;
+            }
+
+            // Mastery: Shadowy Recall
+            if (dummySpell->ID == 77486)
+            {
+                if (!damage || !procSpell || !pVictim || !pVictim->IsAlive() || !roll_chance_i(triggerAmount))
+                {
+                    return SPELL_AURA_PROC_FAILED;
+                }
+
+                switch (procSpell->ID)                      // the same damage as a spell of its own
+                {
+                    case 589:    triggered_spell_id = 124464; break; // Shadow Word: Pain
+                    case 34914:  triggered_spell_id = 124465; break; // Vampiric Touch
+                    case 2944:   triggered_spell_id = 124467; break; // Devouring Plague
+                    case 15407:                             // Mind Flay
+                    case 129197: triggered_spell_id = 124468; break; // Mind Flay (Insanity)
+                    default:
+                        return SPELL_AURA_PROC_FAILED;
+                }
+                target = pVictim;
+                break;
             }
 
             switch (dummySpell->GetSpellIconID())

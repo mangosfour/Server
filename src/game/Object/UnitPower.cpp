@@ -61,6 +61,56 @@ Powers Unit::GetPowerTypeByIndex(uint32 index, uint32 classId)
     return Powers(sChrClassXPowerIndexStore[classId][index]);
 }
 
+/**
+ * @brief Tells whether this unit is the pet of a warlock. It uses energy, whatever its class.
+ *
+ * @return True for the pet of a warlock.
+ */
+bool Unit::IsDemonOfWarlock() const
+{
+    if (GetTypeId() != TYPEID_UNIT || !((Creature const*)this)->IsPet() || ((Pet const*)this)->getPetType() != SUMMON_PET)
+    {
+        return false;
+    }
+
+    Unit const* owner = GetOwner();
+    return owner && owner->GetTypeId() == TYPEID_PLAYER && owner->getClass() == CLASS_WARLOCK;
+}
+
+/**
+ * @brief Gets where this unit stores a power.
+ *
+ * Pets have one power, and it does not follow from their class: the pets of hunters are warriors with focus.
+ *
+ * @param power The power type.
+ * @return The index within the stored powers, or INVALID_POWER_INDEX.
+ */
+uint32 Unit::GetPowerIndex(Powers power) const
+{
+    if (GetTypeId() == TYPEID_UNIT && ((Creature const*)this)->IsPet())
+    {
+        return power == GetPowerType() ? 0 : uint32(INVALID_POWER_INDEX);
+    }
+
+    return GetPowerIndexByClass(power, getClass());
+}
+
+/**
+ * @brief Gets which power this unit stores at an index.
+ *
+ * @param index The index within the stored powers.
+ * @return The power type, or INVALID_POWER.
+ */
+Powers Unit::getPowerType(uint32 index) const
+{
+    if (GetTypeId() == TYPEID_UNIT && ((Creature const*)this)->IsPet())
+    {
+        return index == 0 ? GetPowerType() : INVALID_POWER;
+    }
+
+    return GetPowerTypeByIndex(index, getClass());
+}
+
 uint32 Unit::GetPower(Powers power) const
 {
     if (power == POWER_HEALTH)
@@ -340,7 +390,7 @@ uint32 Unit::GetCreatePowers(Powers power) const
                 return POWER_FOCUS_DEFAULT;
             }
             return (GetTypeId() == TYPEID_PLAYER || !((Creature const*)this)->IsPet() || ((Pet const*)this)->getPetType() != HUNTER_PET ? 0 : POWER_FOCUS_DEFAULT);
-        case POWER_ENERGY:      return POWER_ENERGY_DEFAULT;
+        case POWER_ENERGY:      return IsDemonOfWarlock() ? POWER_ENERGY_DEMON : POWER_ENERGY_DEFAULT;
         case POWER_RUNE:        return (GetTypeId() == TYPEID_PLAYER && ((Player const*)this)->getClass() == CLASS_DEATH_KNIGHT ? POWER_RUNE_DEFAULT : 0);
         case POWER_RUNIC_POWER: return (GetTypeId() == TYPEID_PLAYER && ((Player const*)this)->getClass() == CLASS_DEATH_KNIGHT ? POWER_RUNIC_POWER_DEFAULT : 0);
         case POWER_SOUL_SHARDS: return 0;

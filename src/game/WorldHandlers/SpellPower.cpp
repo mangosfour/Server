@@ -246,6 +246,11 @@ void Spell::TakePower()
     }
 
     m_caster->ModifyPower(powerType, -(int32)m_powerCost);
+
+    if (powerType == POWER_CHI && m_powerCost > 0 && m_caster->GetTypeId() == TYPEID_PLAYER)
+    {
+        ((Player*)m_caster)->SpendChi(m_powerCost);
+    }
 }
 
 SpellCastResult Spell::CheckRunePower()

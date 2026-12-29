@@ -338,6 +338,7 @@ Player::Player(WorldSession* session): Unit(), m_mover(this), m_camera(this), m_
     }
 
     m_comboPoints = 0;
+    m_brewedChi = 0;
 
     m_freeTalentPoints = 0;
 

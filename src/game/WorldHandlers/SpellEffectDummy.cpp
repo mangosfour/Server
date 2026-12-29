@@ -84,6 +84,12 @@ void Spell::EffectDummy(SpellEffectEntry const* effect)
         return;
     }
 
+    if (m_spellInfo->ID == 119582)                          // Purifying Brew
+    {
+        m_caster->ClearStagger();
+        return;
+    }
+
     // selection by spell family
     switch(m_spellInfo->GetSpellFamilyName())
     {
@@ -3654,6 +3660,7 @@ void Spell::EffectDummy(SpellEffectEntry const* effect)
                 // TODO: 20% of the damage taken in the last 5 seconds, if that is more than this lowest value
                 int32 bp = int32(m_caster->GetMaxHealth() * damage / 100);
                 m_caster->CastCustomSpell(m_caster, 45470, &bp, NULL, NULL, true);
+                m_caster->AddBloodShield(bp);
                 return;
             }
             // Death Grip

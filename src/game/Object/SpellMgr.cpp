@@ -1387,6 +1387,13 @@ bool IsPositiveEffect(SpellEntry const* spellproto, SpellEffectIndex effIndex)
             break;
     }
 
+    // Frostbolt, Halo, Cascade, Chi Wave: any unit can be the target, but an enemy is meant
+    if (spellEffect && spellEffect->EffectImplicitTargetA == TARGET_DUELVSPLAYER && spellproto->GetSpellFamilyName() != SPELLFAMILY_GENERIC &&
+        (spellEffect->Effect == SPELL_EFFECT_SCHOOL_DAMAGE || spellEffect->EffectAura == SPELL_AURA_MOD_DECREASE_SPEED))
+    {
+        return false;
+    }
+
     // non-positive targets
     if (spellEffect && !IsPositiveTarget(spellEffect->EffectImplicitTargetA,spellEffect->EffectImplicitTargetB))
     {
@@ -2210,6 +2217,12 @@ bool SpellMgr::IsNoStackSpellDueToSpell(uint32 spellId_1, uint32 spellId_2) cons
                 // Blink & Improved Blink
                 if (classOptions1 && (classOptions1->SpellFamilyFlags & UI64LIT(0x0000000000010000)) && (spellInfo_2->GetSpellVisual(0) == 72 && spellInfo_2->GetSpellIconID() == 1499) ||
                     (classOptions2->SpellFamilyFlags & UI64LIT(0x0000000000010000)) && (spellInfo_1->GetSpellVisual(0) == 72 && spellInfo_1->GetSpellIconID() == 1499) )
+                {
+                    return false;
+                }
+
+                // Icicles, each is an aura of its own, and the one that launches them
+                if (spellInfo_1->ID >= 148012 && spellInfo_1->ID <= 148023 && spellInfo_2->ID >= 148012 && spellInfo_2->ID <= 148023)
                 {
                     return false;
                 }

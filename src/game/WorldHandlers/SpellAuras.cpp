@@ -2644,14 +2644,17 @@ void Aura::PeriodicTick()
                 pdamage = uint32(target->GetMaxHealth() * amount / 100);
             }
 
+            // Stagger: the attack already had all changes
+            bool const isStagger = GetId() == 124255;
+
             // SpellDamageBonus for magic spells
             uint32 dmgClass = spellProto->GetDmgClass();
-            if (dmgClass == SPELL_DAMAGE_CLASS_NONE || dmgClass == SPELL_DAMAGE_CLASS_MAGIC)
+            if (!isStagger && (dmgClass == SPELL_DAMAGE_CLASS_NONE || dmgClass == SPELL_DAMAGE_CLASS_MAGIC))
             {
                 pdamage = target->SpellDamageBonusTaken(pCaster, spellProto, pdamage, DOT, GetStackAmount());
             }
             // MeleeDamagebonus for weapon based spells
-            else
+            else if (!isStagger)
             {
                 WeaponAttackType attackType = GetWeaponAttackType(spellProto);
                 pdamage = target->MeleeDamageBonusTaken(pCaster, pdamage, attackType, spellProto, DOT, GetStackAmount());
@@ -2660,7 +2663,7 @@ void Aura::PeriodicTick()
             // Calculate armor mitigation if it is a physical spell
             // But not for bleed mechanic spells
             if (GetSpellSchoolMask(spellProto) & SPELL_SCHOOL_MASK_NORMAL &&
-                    GetEffectMechanic(spellProto, m_effIndex) != MECHANIC_BLEED)
+                    GetEffectMechanic(spellProto, m_effIndex) != MECHANIC_BLEED && !isStagger)
             {
                 uint32 pdamageReductedArmor = pCaster->CalcArmorReducedDamage(target, pdamage);
                 cleanDamage.damage += pdamage - pdamageReductedArmor;
@@ -2686,7 +2689,7 @@ void Aura::PeriodicTick()
 
             // only from players
             // FIXME: need use SpellDamageBonus instead?
-            if (pCaster->GetTypeId() == TYPEID_PLAYER)
+            if (pCaster->GetTypeId() == TYPEID_PLAYER && !isStagger)
             {
                 pdamage -= target->GetDamageReduction(pdamage);
             }
@@ -2714,6 +2717,7 @@ void Aura::PeriodicTick()
                 procVictim |= PROC_FLAG_TAKEN_ANY_DAMAGE;
             }
 
+            pCaster->GainWarlockPower(spellProto, isCrit, true);
             pCaster->ProcDamageAndSpell(target, procAttacker, procVictim, procEx, pdamage, BASE_ATTACK, spellProto);
 
             pCaster->DealDamage(target, pdamage, &cleanDamage, DOT, GetSpellSchoolMask(spellProto), spellProto, true);
@@ -3863,10 +3867,36 @@ void Aura::PeriodicDummyTick()
             }
             break;
         }
+        case SPELLFAMILY_WARLOCK:
+        {
+            switch (spell->ID)
+            {
+                case 1949:                                  // Hellfire
+                    target->CastSpell(target, 5857, true, NULL, this);
+                    return;
+                case 104232:                                // Rain of Fire, of a Destruction warlock
+                    if (DynamicObject* rain = target->GetDynObject(spell->ID))
+                    {
+                        target->CastSpell(rain->GetPositionX(), rain->GetPositionY(), rain->GetPositionZ(), 104233, true, NULL, this);
+                    }
+                    return;
+                default:
+                    break;
+            }
+            break;
+        }
         case SPELLFAMILY_MAGE:
         {
             switch (spell->ID)
             {
+                case 148023:                                // Icicle
+                {
+                    if (target->GetTypeId() == TYPEID_PLAYER)
+                    {
+                        ((Player*)target)->NextIcicle();
+                    }
+                    return;
+                }
                 case 55342:                                 // Mirror Image
                 {
                     if (GetAuraTicks() != 1)

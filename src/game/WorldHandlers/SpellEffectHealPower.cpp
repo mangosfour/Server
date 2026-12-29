@@ -106,6 +106,12 @@ void Spell::EffectApplyAura(SpellEffectEntry const* effect)
 
     DEBUG_FILTER_LOG(LOG_FILTER_SPELL_CAST, "Spell: Aura is: %u", effect->EffectAura);
 
+    // Tigereye Brew: as strong as the charges it takes
+    if (m_spellInfo->ID == 116740 && m_caster->GetTypeId() == TYPEID_PLAYER)
+    {
+        m_currentBasePoints[effect->EffectIndex] *= int32(((Player*)m_caster)->DrinkTigereyeBrew(effect->EffectIndex == EFFECT_INDEX_1));
+    }
+
     Aura* aur = CreateAura(m_spellInfo, SpellEffectIndex(effect->EffectIndex), &m_currentBasePoints[effect->EffectIndex], m_spellAuraHolder, unitTarget, caster, m_CastItem);
     m_spellAuraHolder->AddAura(aur, SpellEffectIndex(effect->EffectIndex));
 }
@@ -412,6 +418,12 @@ void Spell::EffectHealPct(SpellEffectEntry const* /*effect*/)
         }
 
         uint32 addhealth = unitTarget->GetMaxHealth() * damage / 100;
+
+        // Mastery: Emberstorm makes Ember Tap stronger
+        if (m_spellInfo->ID == 114635)
+        {
+            addhealth += addhealth * caster->GetAuraAmount(77220, EFFECT_INDEX_0) / 100;
+        }
 
         addhealth = caster->SpellHealingBonusDone(unitTarget, m_spellInfo, addhealth, HEAL);
         addhealth = unitTarget->SpellHealingBonusTaken(caster, m_spellInfo, addhealth, HEAL);

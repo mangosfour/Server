@@ -5179,6 +5179,11 @@ class Player : public Unit
         void ApplyHealthRegenBonus(int32 amount, bool apply);
         void UpdateManaRegen();
         void UpdateMasteryAuras();
+        void SpendChi(uint32 chi);
+        uint32 DrinkTigereyeBrew(bool consume);
+        void StoreIcicle(Unit* target, int32 damage);
+        void StartIcicles(Unit* target);
+        void NextIcicle();
         int32 GetMasteryEffectAmount(SpellEntry const* spellEntry, SpellEffectIndex effIndex) const;
         void UpdateArmorSpecializations();
         bool FitArmorSpecializationRules(SpellEntry const * spellProto) const;
@@ -6496,6 +6501,10 @@ class Player : public Unit
 
         ObjectGuid m_comboTargetGuid; // Combo target GUID
         int8 m_comboPoints; // Combo points
+
+        uint32 LaunchIcicle(Unit* target);
+        uint32 m_brewedChi;                                 // Chi spent since the last charge of Tigereye Brew
+        ObjectGuid m_icicleTarget;                          // where the icicles fly
 
         QuestStatusMap mQuestStatus; // Quest status map
 
