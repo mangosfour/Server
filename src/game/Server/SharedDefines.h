@@ -809,10 +809,11 @@ enum SheathTypes
     SHEATHETYPE_LARGEWEAPONRIGHT       = 4,
     SHEATHETYPE_HIPWEAPONLEFT          = 5,
     SHEATHETYPE_HIPWEAPONRIGHT         = 6,
-    SHEATHETYPE_SHIELD                 = 7
+    SHEATHETYPE_SHIELD                 = 7,
+    SHEATHETYPE_FIST                   = 8                  // fist weapons of 5.x
 };
 
-#define MAX_SHEATHETYPE                  8
+#define MAX_SHEATHETYPE                  9
 
 enum CharacterSlot
 {
