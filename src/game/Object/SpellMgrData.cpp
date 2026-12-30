@@ -170,7 +170,9 @@ void SpellMgr::LoadSpellTargetPositions()
             {
                 continue;
             }
-            if (spellEffect->EffectImplicitTargetA==TARGET_TABLE_X_Y_Z_COORDINATES || spellEffect->EffectImplicitTargetB==TARGET_TABLE_X_Y_Z_COORDINATES)
+            // 5.x teleports to the place that another effect of the spell selects (true teleports of Ulduar and Icecrown Citadel)
+            if (spellEffect->EffectImplicitTargetA==TARGET_TABLE_X_Y_Z_COORDINATES || spellEffect->EffectImplicitTargetB==TARGET_TABLE_X_Y_Z_COORDINATES ||
+                (spellEffect->Effect == SPELL_EFFECT_TELEPORT_UNITS && spellEffect->EffectImplicitTargetB == TARGET_SELF2))
             {
                 found = true;
                 break;

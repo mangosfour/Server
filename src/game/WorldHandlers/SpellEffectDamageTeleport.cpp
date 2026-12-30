@@ -748,6 +748,12 @@ void Spell::EffectTeleportUnits(SpellEffectEntry const* effect)   // TODO - Use 
         targetType = effect->EffectImplicitTargetA;
     }
 
+    // the place was selected by another effect of the spell, it is stored in `spell_target_position`
+    if (targetType == TARGET_SELF2 && sSpellMgr.GetSpellTargetPosition(m_spellInfo->ID))
+    {
+        targetType = TARGET_TABLE_X_Y_Z_COORDINATES;
+    }
+
     switch (targetType)
     {
         case TARGET_INNKEEPER_COORDINATES:

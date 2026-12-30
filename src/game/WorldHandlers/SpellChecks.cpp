@@ -587,6 +587,13 @@ SpellCastResult Spell::CheckCast(bool strict)
             {
                 SQLMultiStorage::SQLMSIteratorBounds<SpellTargetEntry> bounds = sSpellScriptTargetStorage.getBounds<SpellTargetEntry>(m_spellInfo->ID);
 
+                // the coordinates can be stored in `spell_target_position` instead
+                if (bounds.first == bounds.second && spellEffect->EffectImplicitTargetA == TARGET_SCRIPT_COORDINATES &&
+                    sSpellMgr.GetSpellTargetPosition(m_spellInfo->ID))
+                {
+                    continue;
+                }
+
                 if (bounds.first == bounds.second)
                 {
                     if (spellEffect->EffectImplicitTargetA == TARGET_SCRIPT || spellEffect->EffectImplicitTargetB == TARGET_SCRIPT)
