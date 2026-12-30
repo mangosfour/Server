@@ -100,10 +100,11 @@ enum ItemSpelltriggerType
      * death" of spell 57348 makes me think so)
      */
     ITEM_SPELLTRIGGER_ON_STORE        = 5,                  // casted at add item to inventory/equip, applied aura removed at remove item, item deleted at aura cancel/expire/etc
-    ITEM_SPELLTRIGGER_LEARN_SPELL_ID  = 6                   // used in item_template.spell_2 with spell_id with SPELL_GENERIC_LEARN in spell_1
+    ITEM_SPELLTRIGGER_LEARN_SPELL_ID  = 6,                  // used in item_template.spell_2 with spell_id with SPELL_GENERIC_LEARN in spell_1
+    ITEM_SPELLTRIGGER_ON_LOOT         = 7                   // cast when the item is looted; known, but not cast by the core yet
 };
 
-#define MAX_ITEM_SPELLTRIGGER           7
+#define MAX_ITEM_SPELLTRIGGER           8
 
 enum ItemBondingType
 {
@@ -288,9 +289,10 @@ enum ItemSubclassContainer
     ITEM_SUBCLASS_LEATHERWORKING_CONTAINER      = 7,
     ITEM_SUBCLASS_INSCRIPTION_CONTAINER         = 8,
     ITEM_SUBCLASS_FISHING_CONTAINER             = 9,
+    ITEM_SUBCLASS_COOKING_CONTAINER             = 10,
 };
 
-#define MAX_ITEM_SUBCLASS_CONTAINER               10
+#define MAX_ITEM_SUBCLASS_CONTAINER               11
 
 enum ItemSubclassWeapon
 {

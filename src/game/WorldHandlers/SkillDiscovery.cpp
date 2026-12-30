@@ -171,6 +171,13 @@ void LoadSkillDiscoveryTable()
             continue;
         }
 
+        // spells of no skill discover nothing, for example the harvest spells of the farm
+        SkillLineAbilityMapBounds skillBounds = sSpellMgr.GetSkillLineAbilityMapBounds(spell_id);
+        if (skillBounds.first == skillBounds.second)
+        {
+            continue;
+        }
+
         if (SkillDiscoveryStore.find(spell_id) == SkillDiscoveryStore.end())
         {
             sLog.outErrorDb("Spell (ID: %u) is 100%% chance random discovery ability but not have data in `skill_discovery_template` table", spell_id);

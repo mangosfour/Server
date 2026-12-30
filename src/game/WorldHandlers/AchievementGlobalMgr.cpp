@@ -470,7 +470,11 @@ void AchievementGlobalMgr::LoadRewards()
             continue;
         }
 
-        if ((reward.titleId[0] == 0) != (reward.titleId[1] == 0))
+        // an achievement of one faction needs a title for this faction only
+        uint32 achievementFaction = sAchievementStore.LookupEntry(entry)->Faction;
+        bool needTitleA = achievementFaction != ACHIEVEMENT_FACTION_FLAG_HORDE;
+        bool needTitleH = achievementFaction != ACHIEVEMENT_FACTION_FLAG_ALLIANCE;
+        if ((reward.titleId[0] || reward.titleId[1]) && ((needTitleA && !reward.titleId[0]) || (needTitleH && !reward.titleId[1])))
             sLog.outErrorDb("Table `achievement_reward` (Entry: %u) has title (A: %u H: %u) only for one from teams.", entry, reward.titleId[0], reward.titleId[1]);
 
         // must be title or mail at least
