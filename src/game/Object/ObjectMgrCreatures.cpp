@@ -655,7 +655,7 @@ void ObjectMgr::LoadCreatureClassLvlStats()
 
         for (uint8 i = 0; i <= MAX_EXPANSION; ++i)
         {
-            CreatureClassLvlStats &cCLS = m_creatureClassLvlStats[creatureLevel][classToIndex[creatureClass]][i - 1];   // values should start from 0
+            CreatureClassLvlStats &cCLS = m_creatureClassLvlStats[creatureLevel][classToIndex[creatureClass]][i];
             cCLS.BaseMana                   = baseMana;
             cCLS.BaseMeleeAttackPower       = baseMeleeAttackPower;
             cCLS.BaseRangedAttackPower      = baseRangedAttackPower;
