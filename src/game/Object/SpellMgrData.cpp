@@ -483,14 +483,33 @@ struct DoSpellThreat
 
         // flat threat bonus and attack power bonus currently only work properly when all
         // effects have same targets, otherwise, we'd need to seperate it by effect index
+        // (Spell::HandleThreatSpells leaves out extra effects on the caster itself)
         if (ste.threat || ste.ap_bonus != 0.f)
         {
-            SpellEffectEntry const* spellEffect0 = spell->GetSpellEffect(EFFECT_INDEX_0);
-            SpellEffectEntry const* spellEffect1 = spell->GetSpellEffect(EFFECT_INDEX_1);
-            SpellEffectEntry const* spellEffect2 = spell->GetSpellEffect(EFFECT_INDEX_2);
-            if ((spellEffect1 && spellEffect1->EffectImplicitTargetA && (!spellEffect0 || spellEffect1->EffectImplicitTargetA != spellEffect0->EffectImplicitTargetA)) ||
-                (spellEffect2 && spellEffect2->EffectImplicitTargetA && (!spellEffect0 || spellEffect2->EffectImplicitTargetA != spellEffect0->EffectImplicitTargetA)))
+            uint32 firstTarget = 0;
+            bool differentTargets = false;
+            for (int i = 0; i < MAX_EFFECT_INDEX; ++i)
+            {
+                SpellEffectEntry const* spellEffect = spell->GetSpellEffect(SpellEffectIndex(i));
+                if (!spellEffect || !spellEffect->EffectImplicitTargetA || spellEffect->EffectImplicitTargetA == TARGET_SELF)
+                {
+                    continue;
+                }
+
+                if (!firstTarget)
+                {
+                    firstTarget = spellEffect->EffectImplicitTargetA;
+                }
+                else if (spellEffect->EffectImplicitTargetA != firstTarget)
+                {
+                    differentTargets = true;
+                }
+            }
+
+            if (differentTargets)
+            {
                 sLog.outErrorDb("Spell %u listed in `spell_threat` has effects with different targets, threat may be assigned incorrectly", spell->ID);
+            }
         }
         ++count;
     }

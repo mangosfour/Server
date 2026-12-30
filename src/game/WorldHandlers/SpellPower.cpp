@@ -514,15 +514,30 @@ void Spell::HandleThreatSpells()
 
     bool positive = true;
     uint8 effectMask = 0;
+    uint8 selfEffectMask = 0;
     for (int i = 0; i < MAX_EFFECT_INDEX; ++i)
     {
         if (SpellEffectEntry const* spellEffect = m_spellInfo->GetSpellEffect(SpellEffectIndex(i)))
         {
             if (spellEffect->Effect)
             {
-                effectMask |= (1<<i);
+                if (spellEffect->EffectImplicitTargetA == TARGET_SELF)
+                {
+                    selfEffectMask |= (1<<i);
+                }
+                else
+                {
+                    effectMask |= (1<<i);
+                }
             }
         }
+    }
+
+    // an extra effect on the caster (such as the rage from Shield Slam) says nothing
+    // about who gets the threat; only a spell that has no other effect uses it
+    if (!effectMask)
+    {
+        effectMask = selfEffectMask;
     }
 
     if (m_negativeEffectMask & effectMask)
@@ -538,11 +553,25 @@ void Spell::HandleThreatSpells()
     }
 
     // since 2.0.1 threat from positive effects also is distributed among all targets, so the overall caused threat is at most the defined bonus
-    threat /= m_UniqueTargetInfo.size();
+    uint32 targetCount = 0;
+    for (TargetList::const_iterator ihit = m_UniqueTargetInfo.begin(); ihit != m_UniqueTargetInfo.end(); ++ihit)
+    {
+        if (ihit->effectMask & effectMask)
+        {
+            ++targetCount;
+        }
+    }
+
+    if (!targetCount)
+    {
+        return;
+    }
+
+    threat /= targetCount;
 
     for (TargetList::const_iterator ihit = m_UniqueTargetInfo.begin(); ihit != m_UniqueTargetInfo.end(); ++ihit)
     {
-        if (ihit->missCondition != SPELL_MISS_NONE)
+        if (ihit->missCondition != SPELL_MISS_NONE || !(ihit->effectMask & effectMask))
         {
             continue;
         }
