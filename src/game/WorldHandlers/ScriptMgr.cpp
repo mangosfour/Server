@@ -204,7 +204,7 @@ void ScriptMgr::CollectPossibleEventIds(std::set<uint32>& eventIds)
             }
         }
     }
-#if defined(TBC) || defined (WOTLK) || defined (CATA)
+#if defined(TBC) || defined (WOTLK) || defined (CATA) || defined(MISTS)
     // Load all possible event entries from taxi path nodes
     for (size_t path_idx = 0; path_idx < sTaxiPathNodesByPath.size(); ++path_idx)
     {
@@ -212,14 +212,14 @@ void ScriptMgr::CollectPossibleEventIds(std::set<uint32>& eventIds)
         {
             TaxiPathNodeEntry const& node = sTaxiPathNodesByPath[path_idx][node_idx];
 
-            if (node.arrivalEventID)
+            if (node.ArrivalEventID)
             {
-                eventIds.insert(node.arrivalEventID);
+                eventIds.insert(node.ArrivalEventID);
             }
 
-            if (node.departureEventID)
+            if (node.DepartureEventID)
             {
-                eventIds.insert(node.departureEventID);
+                eventIds.insert(node.DepartureEventID);
             }
         }
     }
