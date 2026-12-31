@@ -388,7 +388,9 @@ void WorldSession::HandleQuestgiverChooseRewardOpcode(WorldPacket& recv_data)
                 Creature* pCreature = (Creature*)pObject;
                 _player->PrepareGossipMenu(pCreature, pCreature->GetCreatureInfo()->GossipMenuId);
 
-                if (!_player->PlayerTalkClass->Empty())
+                // Only for more quests: the client opens the one entry of a menu
+                // by itself, so a menu without quests would open the shop.
+                if (!_player->PlayerTalkClass->GetQuestMenu().Empty())
                 {
                     _player->SendPreparedGossip(pCreature);
                 }
