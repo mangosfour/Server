@@ -1050,6 +1050,10 @@ void Player::RewardQuest(Quest const* pQuest, uint32 reward, Object* questGiver,
         }
     }
 
+    // Rewards that the player already has from the quest: they are not taken and given anew,
+    // so that a weapon stays in the hand
+    uint32 keptRewards[QUEST_REWARDS_COUNT] = {};
+
     for (int i = 0; i < QUEST_SOURCE_ITEM_IDS_COUNT; ++i)
     {
         if (pQuest->ReqSourceId[i])
@@ -1057,7 +1061,22 @@ void Player::RewardQuest(Quest const* pQuest, uint32 reward, Object* questGiver,
             ItemPrototype const* iProto = ObjectMgr::GetItemPrototype(pQuest->ReqSourceId[i]);
             if (iProto && iProto->Bonding == BIND_QUEST_ITEM)
             {
-                DestroyItemCount(pQuest->ReqSourceId[i], pQuest->ReqSourceCount[i], true, false, true);
+                uint32 kept = 0;
+                for (int j = 0; j < QUEST_REWARDS_COUNT; ++j)
+                {
+                    if (pQuest->RewItemId[j] == pQuest->ReqSourceId[i])
+                    {
+                        kept = std::min(std::min(pQuest->RewItemCount[j], pQuest->ReqSourceCount[i]),
+                                        GetItemCount(pQuest->RewItemId[j]));
+                        keptRewards[j] = kept;
+                        break;
+                    }
+                }
+
+                if (kept < pQuest->ReqSourceCount[i])
+                {
+                    DestroyItemCount(pQuest->ReqSourceId[i], pQuest->ReqSourceCount[i] - kept, true, false, true);
+                }
             }
         }
     }
@@ -1096,13 +1115,15 @@ void Player::RewardQuest(Quest const* pQuest, uint32 reward, Object* questGiver,
     {
         for (uint32 i = 0; i < pQuest->GetRewItemsCount(); ++i)
         {
-            if (uint32 itemId = pQuest->RewItemId[i])
+            uint32 itemId = pQuest->RewItemId[i];
+            uint32 count = pQuest->RewItemCount[i] - keptRewards[i];
+            if (itemId && count)
             {
                 ItemPosCountVec dest;
-                if (CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, itemId, pQuest->RewItemCount[i]) == EQUIP_ERR_OK)
+                if (CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, itemId, count) == EQUIP_ERR_OK)
                 {
                     Item* item = StoreNewItem(dest, itemId, true, Item::GenerateItemRandomPropertyId(itemId));
-                    SendNewItem(item, pQuest->RewItemCount[i], true, false);
+                    SendNewItem(item, count, true, false);
                 }
             }
         }
