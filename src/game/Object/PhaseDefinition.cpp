@@ -20,7 +20,7 @@ PhaseDefinitionValidationResult ValidatePhaseDefinition(PhaseDefinitionRecord co
         return PhaseDefinitionValidationResult::EntryZero;
     if (record.phaseMask == 0)
         return PhaseDefinitionValidationResult::PhaseMaskZero;
-    if (record.phaseMask > UINT16_MAX)
+    if (record.phaseMask > UINT32_MAX)
         return PhaseDefinitionValidationResult::PhaseMaskOutOfRange;
     if (record.conditionId > UINT16_MAX)
         return PhaseDefinitionValidationResult::ConditionIdOutOfRange;

@@ -43,7 +43,7 @@ char const* GetPhaseDefinitionValidationReason(PhaseDefinitionValidationResult r
         case PhaseDefinitionValidationResult::PhaseMaskZero:
             return "phasemask is zero";
         case PhaseDefinitionValidationResult::PhaseMaskOutOfRange:
-            return "phasemask exceeds UINT16_MAX";
+            return "phasemask exceeds UINT32_MAX";
         case PhaseDefinitionValidationResult::ConditionIdOutOfRange:
             return "condition_id exceeds UINT16_MAX";
         case PhaseDefinitionValidationResult::ConditionMissing:

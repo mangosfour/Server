@@ -79,8 +79,12 @@ static void TestValidation()
     record.phaseMask = 0;
     CHECK(ValidatePhaseDefinition(record, true, definition) == PhaseDefinitionValidationResult::PhaseMaskZero);
     record = MakeRecord();
-    record.phaseMask = UINT64_C(0x10000);
+    record.phaseMask = UINT64_C(0x100000000);
     CHECK(ValidatePhaseDefinition(record, true, definition) == PhaseDefinitionValidationResult::PhaseMaskOutOfRange);
+    record.phaseMask = UINT64_C(0x80000000);
+    PhaseDefinition highest = {};
+    CHECK(ValidatePhaseDefinition(record, true, highest) == PhaseDefinitionValidationResult::Success);
+    CHECK(highest.phaseMask == UINT32_C(0x80000000));
     record = MakeRecord();
     record.conditionId = UINT32_C(0x10000);
     CHECK(ValidatePhaseDefinition(record, true, definition) == PhaseDefinitionValidationResult::ConditionIdOutOfRange);

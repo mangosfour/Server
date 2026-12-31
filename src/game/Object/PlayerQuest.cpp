@@ -312,6 +312,16 @@ bool Player::IsCurrentQuest(uint32 quest_id, uint8 completed_or_not) const
             return questStatus.m_status == QUEST_STATUS_INCOMPLETE;
         case 2:
             return questStatus.m_status == QUEST_STATUS_COMPLETE && !questStatus.m_rewarded;
+        case 3:
+        case 4:
+        case 5:
+        case 6:
+        {
+            Quest const* quest = sObjectMgr.GetQuestTemplate(quest_id);
+            uint8 objective = completed_or_not - 3;
+            return quest && IsCurrentQuest(quest_id) && quest->ReqCreatureOrGOCount[objective] != 0 &&
+                   questStatus.m_creatureOrGOcount[objective] >= quest->ReqCreatureOrGOCount[objective];
+        }
         default:
             return questStatus.m_status == QUEST_STATUS_INCOMPLETE || (questStatus.m_status == QUEST_STATUS_COMPLETE && !questStatus.m_rewarded);
     }
@@ -2552,6 +2562,12 @@ void Player::KilledMonsterCredit(uint32 entry, ObjectGuid guid)
                             SendQuestUpdateAddCreatureOrGo(qInfo, guid, j,
                                 q_status.m_creatureOrGOcount[j],
                                 MopQuestPackets::QuestProgressObjectiveType::CreatureKill);
+
+                            // Phases can depend on a single finished objective
+                            if (q_status.m_creatureOrGOcount[j] >= reqkillcount)
+                            {
+                                RecalculateQuestPhase(true);
+                            }
                         }
 
                         if (CanCompleteQuest(questid))
