@@ -2795,6 +2795,11 @@ bool PlayerCondition::IsValid(uint16 entry, ConditionType condition, uint32 valu
             {
                 sLog.outErrorDb("Quest condition (entry %u, type %u) has useless data in value2 (%u)!", entry, condition, value2);
             }
+            if (condition == CONDITION_QUESTTAKEN && value2 > 2 + QUEST_OBJECTIVES_COUNT)
+            {
+                sLog.outErrorDb("Quest condition (entry %u, type %u) has an unknown quest state in value2 (%u), skipped", entry, condition, value2);
+                return false;
+            }
             break;
         }
         case CONDITION_AD_COMMISSION_AURA:

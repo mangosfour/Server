@@ -4223,6 +4223,7 @@ class Player : public Unit
         // if completed_or_not = 0 (or any other value except 1 or 2) - returns true, if quest is taken and doesn't depend if quest is completed or not
         // if completed_or_not = 1 - returns true, if quest is taken but not completed
         // if completed_or_not = 2 - returns true, if quest is taken and already completed
+        // if completed_or_not = 3..6 - returns true, if quest is taken and its creature/gameobject objective 1..4 is done
         bool IsCurrentQuest(uint32 quest_id, uint8 completed_or_not = 0) const; // taken and not yet rewarded
 
         // Get the next quest in a chain
