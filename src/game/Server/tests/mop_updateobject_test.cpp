@@ -30,6 +30,7 @@
 
 #include "MopUpdateObject.h"
 #include "Opcodes.h"
+#include "UpdateFields.h"
 #include "WorldPacket.h"
 
 #include <cstdio>
@@ -360,6 +361,69 @@ int main(int /*argc*/, char** /*argv*/)
     uint16 observerEmoteIndex = 0;
     CHECK(MopUpdateObject::TranslateObserverPlayerIndex(83, observerEmoteIndex));
     CHECK(observerEmoteIndex == 89);
+
+    // The statistics that the client calculates tooltips from. Without the
+    // effective level every spell showed no damage, without the base mana no
+    // cost, and without the casting speed every cast was "Instant".
+    struct StatCase
+    {
+        uint16 source;
+        uint16 target;
+    };
+    StatCase const statCases[] = {
+        { UNIT_FIELD_RANGEDATTACKTIME, 66 },
+        { UNIT_FIELD_MINDAMAGE, 72 },
+        { UNIT_FIELD_MAXOFFHANDDAMAGE, 75 },
+        { UNIT_MOD_CAST_SPEED, 81 },
+        { UNIT_MOD_CAST_HASTE, 82 },
+        { UNIT_MOD_HASTE, 83 },
+        { PLAYER_FIELD_MOD_RANGED_HASTE, 84 },
+        { UNIT_FIELD_STAT0, 90 },
+        { UNIT_FIELD_BASE_MANA, 126 },
+        { UNIT_FIELD_BASE_HEALTH, 127 },
+        { UNIT_FIELD_ATTACK_POWER, 129 },
+        { UNIT_FIELD_MAXRANGEDDAMAGE, 138 },
+        { UNIT_FIELD_MAXHEALTHMODIFIER, 153 },
+        { PLAYER_FIELD_CURRENT_SPEC_ID, 962 },
+        { PLAYER_MAX_TALENT_TIERS, 1602 },
+        { PLAYER_EXPERTISE, 1605 },
+        { PLAYER_BLOCK_PERCENTAGE, 1609 },
+        { PLAYER_CRIT_PERCENTAGE, 1612 },
+        { PLAYER_SHIELD_BLOCK, 1622 },
+        { PLAYER_MASTERY, 1624 },
+        { PLAYER_FIELD_PVP_POWER_HEALING, 1626 },
+        { PLAYER_FIELD_MOD_HEALING_DONE_POS, 1849 },
+        { PLAYER_FIELD_MOD_SPELL_POWER_PCT, 1856 },
+        { PLAYER_FIELD_OVERRIDE_SPELL_POWER_BY_AP_PCT, 1858 },
+        { PLAYER_FIELD_MOD_TARGET_PHYSICAL_RESISTANCE, 1861 },
+        { PLAYER_FIELD_COMBAT_RATING_1, 1892 },
+        { PLAYER_FIELD_MAX_LEVEL, 1943 }
+    };
+    for (StatCase const& statCase : statCases)
+    {
+        MopUpdateObject::StaticField const source[] = { { statCase.source, 0u } };
+        std::vector<MopUpdateObject::StaticField> projected;
+        MopUpdateObject::TranslateSelfPlayerFields(source, 1, projected);
+        CHECK(projected.size() == 1);
+        CHECK(projected[0].index == statCase.target);
+    }
+
+    // The level is also the effective level, attack times become integers, and
+    // the result ascends although ranged haste comes last in the source.
+    MopUpdateObject::StaticField const changedStats[] = {
+        { UNIT_FIELD_LEVEL, 4u },
+        { UNIT_FIELD_BASEATTACKTIME, 0x44FA0000u },      // 2000.0f
+        { UNIT_FIELD_STAT0, 20u },
+        { PLAYER_FIELD_MOD_RANGED_HASTE, 0x3F800000u }   // 1.0f
+    };
+    std::vector<MopUpdateObject::StaticField> projectedStats;
+    MopUpdateObject::TranslateSelfPlayerFields(changedStats, 4, projectedStats);
+    CHECK(projectedStats.size() == 5);
+    CHECK(projectedStats[0].index == 55 && projectedStats[0].value == 4u);
+    CHECK(projectedStats[1].index == 56 && projectedStats[1].value == 4u);
+    CHECK(projectedStats[2].index == 64 && projectedStats[2].value == 2000u);
+    CHECK(projectedStats[3].index == 84);
+    CHECK(projectedStats[4].index == 90 && projectedStats[4].value == 20u);
 
     if (g_failures)
     {

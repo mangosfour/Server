@@ -32,6 +32,8 @@
 #include "MopUpdateObject.h"
 #include "WorldPacket.h"
 #include "Opcodes.h"
+#include "UpdateFields.h"
+#include <algorithm>
 #include <cstring>
 #include <vector>
 
@@ -414,6 +416,36 @@ void MopUpdateObject::AppendSelfInventoryValuesBlock(ByteBuffer& out, uint64 gui
     AppendValuesBlock(out, guid, fields.data(), uint32(fields.size()));
 }
 
+// The 18414 indices follow from the client's own descriptor names: each entry
+// of its table is twelve bytes, and every run below has a named field at both
+// ends or next to them (rangedAttackRoundBaseTime 66, minDamage 72,
+// modCastingSpeed 81, baseMana 126, hoverHeight 154, currentSpecID 962,
+// maxTalentTiers 1602, blockPercentage 1609, pvpPowerHealing 1626,
+// restStateBonusPool 1827, modHealingDonePos 1849,
+// modTargetPhysicalResistance 1861, watchedFactionIndex 1891).
+MopUpdateObject::SelfStatRange const
+MopUpdateObject::SelfStatRanges[MopUpdateObject::SelfStatRangeCount] =
+{
+    { UNIT_FIELD_BASEATTACKTIME, UNIT_FIELD_RANGEDATTACKTIME, 64 },
+    { UNIT_FIELD_MINDAMAGE, UNIT_FIELD_MAXOFFHANDDAMAGE, 72 },
+    { UNIT_MOD_CAST_SPEED, UNIT_MOD_CAST_SPEED, 81 },
+    { UNIT_MOD_CAST_HASTE, UNIT_MOD_HASTE, 82 },
+    // Stats, resistances, base mana and base health.
+    { UNIT_FIELD_STAT0, UNIT_FIELD_BASE_HEALTH, 90 },
+    // Attack power, ranged damage and the power cost modifiers.
+    { UNIT_FIELD_ATTACK_POWER, UNIT_FIELD_MAXHEALTHMODIFIER, 129 },
+    { PLAYER_FIELD_CURRENT_SPEC_ID, PLAYER_FIELD_CURRENT_SPEC_ID, 962 },
+    { PLAYER_MAX_TALENT_TIERS, PLAYER_MAX_TALENT_TIERS, 1602 },
+    { PLAYER_EXPERTISE, PLAYER_RANGED_EXPERTISE, 1605 },
+    { PLAYER_BLOCK_PERCENTAGE, PLAYER_FIELD_PVP_POWER_HEALING, 1609 },
+    { PLAYER_FIELD_MOD_DAMAGE_DONE_POS,
+        PLAYER_FIELD_MOD_TARGET_PHYSICAL_RESISTANCE, 1828 },
+    { PLAYER_FIELD_COMBAT_RATING_1, PLAYER_FIELD_COMBAT_RATING_1 + 26, 1892 },
+    { PLAYER_FIELD_MAX_LEVEL, PLAYER_FIELD_MAX_LEVEL, 1943 },
+    // The client keeps ranged haste between the unit fields, not at the end.
+    { PLAYER_FIELD_MOD_RANGED_HASTE, PLAYER_FIELD_MOD_RANGED_HASTE, 84 }
+};
+
 void MopUpdateObject::TranslateSelfPlayerFields(StaticField const* sourceFields,
     uint32 fieldCount, std::vector<StaticField>& out)
 {
@@ -541,6 +573,29 @@ void MopUpdateObject::TranslateSelfPlayerFields(StaticField const* sourceFields,
             continue;
         }
 
+        SelfStatRange const* statRange = std::find_if(SelfStatRanges,
+            SelfStatRanges + SelfStatRangeCount,
+            [sourceIndex](SelfStatRange const& range)
+            {
+                return sourceIndex >= range.first && sourceIndex <= range.last;
+            });
+        if (statRange != SelfStatRanges + SelfStatRangeCount)
+        {
+            uint32 statValue = value;
+            if (sourceIndex >= UNIT_FIELD_BASEATTACKTIME &&
+                sourceIndex <= UNIT_FIELD_RANGEDATTACKTIME)
+            {
+                // Four keeps attack times as floats, the client as integers.
+                float attackTime;
+                std::memcpy(&attackTime, &value, sizeof(attackTime));
+                statValue = uint32(std::max(0.0f, attackTime));
+            }
+            fields.push_back({
+                uint16(statRange->target + sourceIndex - statRange->first),
+                statValue });
+            continue;
+        }
+
         if (sourceIndex >= 29 && sourceIndex <= 33)
         {
             fields.push_back({ uint16(sourceIndex + 5), value });
@@ -567,7 +622,13 @@ void MopUpdateObject::TranslateSelfPlayerFields(StaticField const* sourceFields,
                 break;
             case 28: fields.push_back({ 33, value }); break;
             case 34: fields.push_back({ 39, value }); break;
-            case 50: fields.push_back({ 55, value }); break;
+            case 50:
+                fields.push_back({ 55, value });
+                // effectiveLevel, which the client scales spells by. Four has
+                // no field for it, because nothing changes a player's level
+                // for a while. At zero every tooltip showed no damage.
+                fields.push_back({ 56, value });
+                break;
             case 51: fields.push_back({ 57, value }); break;
             case 55: fields.push_back({ 61, ProjectPlayerUnitFlags(value) }); break;
             case 61: fields.push_back({ 67, value }); break;
@@ -635,6 +696,14 @@ void MopUpdateObject::TranslateSelfPlayerFields(StaticField const* sourceFields,
                 break;
         }
     }
+
+    // The two layouts order a few fields differently, and the serializer
+    // requires ascending client indices.
+    std::sort(fields.begin(), fields.end(),
+        [](StaticField const& left, StaticField const& right)
+        {
+            return left.index < right.index;
+        });
 
     out.swap(fields);
 }
@@ -1025,6 +1094,7 @@ void MopUpdateObject::AppendSelfCreateBlock(ByteBuffer& out, const SelfPlayer& e
         { 43, e.maxPower[3] },                  // UNIT_FIELD_MAXPOWER4 (+0x23)
         { 44, e.maxPower[4] },                  // UNIT_FIELD_MAXPOWER5 (+0x24)
         { 55, uint32(e.level) },                // UNIT_FIELD_LEVEL (+0x2F)
+        { 56, uint32(e.level) },                // UNIT_FIELD_EFFECTIVE_LEVEL (+0x30)
         { 57, e.faction },                      // UNIT_FIELD_FACTION_TEMPLATE (+0x31)
         { 61, ProjectPlayerUnitFlags(e.unitFlags) }, // UNIT_FIELD_FLAGS (+0x35)
         { 67, FloatBits(e.boundingRadius) },    // UNIT_FIELD_BOUNDING_RADIUS (+0x3B)
@@ -1040,18 +1110,17 @@ void MopUpdateObject::AppendSelfCreateBlock(ByteBuffer& out, const SelfPlayer& e
         return;
     }
 
-    // The core block ends at UNIT_FIELD_NATIVE_DISPLAY_ID (70) and every
-    // projected self-player field sits above it - the lowest is PLAYER_FLAGS at
-    // 162 - so appending preserves the ascending order the values serializer
-    // requires. Assert it rather than trust it: a caller that passed unsorted
-    // or overlapping fields would otherwise trip the serializer's own assert
-    // with no indication of which side was wrong.
-    MANGOS_ASSERT(extraFields[0].index > fields[coreCount - 1].index);
-
     std::vector<StaticField> combined;
     combined.reserve(coreCount + extraFieldCount);
     combined.insert(combined.end(), fields, fields + coreCount);
     combined.insert(combined.end(), extraFields, extraFields + extraFieldCount);
+    // The attack times (64 to 66) lie between the fields of the core block, and
+    // the values serializer requires ascending order.
+    std::sort(combined.begin(), combined.end(),
+        [](StaticField const& left, StaticField const& right)
+        {
+            return left.index < right.index;
+        });
     AppendSimpleLivingCreateBlock(out, 2, e.guid, 4, movement, combined.data(),
         uint32(combined.size()));
 }
