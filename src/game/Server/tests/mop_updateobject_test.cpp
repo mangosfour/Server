@@ -137,7 +137,7 @@ int main(int /*argc*/, char** /*argv*/)
 
     int const guidByteCount = NonZeroGuidBytes(player.guid);
     size_t const expectedSize =
-        6 + (3 + guidByteCount) + 13 + (guidByteCount + 13 * 4 + 4) + 122;
+        6 + (3 + guidByteCount) + 13 + (guidByteCount + 13 * 4 + 4) + 126;
     CHECK(packet.GetOpcode() == SMSG_UPDATE_OBJECT);
     CHECK(packet.size() == expectedSize);
 
@@ -167,7 +167,7 @@ int main(int /*argc*/, char** /*argv*/)
     CHECK(decodedGuid == player.guid);
     CHECK(typeId == 4);
 
-    packet.rpos(packet.size() - 122);
+    packet.rpos(packet.size() - 126);
     uint8 blockCount = 0;
     packet >> blockCount;
     CHECK(blockCount == 3);
@@ -187,7 +187,7 @@ int main(int /*argc*/, char** /*argv*/)
     CHECK(hasBit(69));
     CHECK(hasBit(70));
 
-    uint32 fields[27] = {};
+    uint32 fields[28] = {};
     for (uint32& field : fields)
     {
         packet >> field;
@@ -206,9 +206,12 @@ int main(int /*argc*/, char** /*argv*/)
     CHECK(fields[8] == player.health);
     CHECK(fields[14] == player.maxHealth);
     CHECK(fields[20] == player.level);
-    CHECK(fields[22] == 0x00000008u);
-    CHECK(fields[25] == player.displayId);
-    CHECK(fields[26] == player.nativeDisplayId);
+    // The effective level at client index 56
+    CHECK(hasBit(56));
+    CHECK(fields[21] == player.level);
+    CHECK(fields[23] == 0x00000008u);
+    CHECK(fields[26] == player.displayId);
+    CHECK(fields[27] == player.nativeDisplayId);
 
     uint8 dynamicFieldCount = 0;
     packet >> dynamicFieldCount;
@@ -227,7 +230,7 @@ int main(int /*argc*/, char** /*argv*/)
     MopUpdateObject::BuildSelfCreate(guildedPacket, guilded);
     CHECK(guildedPacket.size() == expectedSize);
 
-    guildedPacket.rpos(guildedPacket.size() - 122);
+    guildedPacket.rpos(guildedPacket.size() - 126);
     uint8 guildedBlockCount = 0;
     guildedPacket >> guildedBlockCount;
     CHECK(guildedBlockCount == 3);
@@ -236,7 +239,7 @@ int main(int /*argc*/, char** /*argv*/)
     {
         guildedPacket >> word;
     }
-    uint32 guildedFields[27] = {};
+    uint32 guildedFields[28] = {};
     for (uint32& field : guildedFields)
     {
         guildedPacket >> field;
