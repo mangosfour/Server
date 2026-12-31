@@ -53,6 +53,7 @@
 #include "Chat.h"
 #include "GameTime.h"
 #include "MopUpdateObject.h"
+#include <algorithm>
 #include <vector>
 
 #ifdef ENABLE_ELUNA
@@ -922,6 +923,22 @@ void Object::BuildValuesUpdateBlockForPlayer(UpdateData* data, Player* target) c
             {
                 addIfChanged(i);
             }
+            // The statistics that the client calculates tooltips from. They
+            // are spread over the whole range, so the order is restored here.
+            for (MopUpdateObject::SelfStatRange const& range :
+                 MopUpdateObject::SelfStatRanges)
+            {
+                for (uint16 i = range.first; i <= range.last; ++i)
+                {
+                    addIfChanged(i);
+                }
+            }
+            std::sort(fields.begin(), fields.end(),
+                [](MopUpdateObject::StaticField const& left,
+                   MopUpdateObject::StaticField const& right)
+                {
+                    return left.index < right.index;
+                });
             if (!fields.empty())
             {
                 MopUpdateObject::AppendSelfPlayerValuesBlock(data->GetBuffer(),

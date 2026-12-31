@@ -69,6 +69,7 @@
 #include "Chat.h"
 #include "Weather.h"
 #include "LivingWorldCellEnvelope.h"
+#include <algorithm>
 
 #ifdef ENABLE_ELUNA
 #include "LuaEngine.h"
@@ -2091,8 +2092,7 @@ void Map::SendInitSelf(Player* player)
             selfFields.push_back({ sourceIndex, value });
         }
     }
-    // Explored zones and the rested-XP pool; highest legacy indices in the
-    // seed, so they close the ascending run.
+    // Explored zones and the rested-XP pool.
     for (uint16 i = MopUpdateObject::SelfExploredSourceStart;
          i <= MopUpdateObject::SelfExploredSourceEnd; ++i)
     {
@@ -2103,10 +2103,29 @@ void Map::SendInitSelf(Player* player)
         }
     }
 
+    // The statistics that the client calculates the numbers in tooltips from.
+    // They are spread over the whole range, so the order is restored here.
+    for (MopUpdateObject::SelfStatRange const& range :
+         MopUpdateObject::SelfStatRanges)
+    {
+        for (uint16 i = range.first; i <= range.last; ++i)
+        {
+            const uint32 value = player->GetUInt32Value(i);
+            if (value != 0)
+            {
+                selfFields.push_back({ i, value });
+            }
+        }
+    }
+    std::sort(selfFields.begin(), selfFields.end(),
+        [](MopUpdateObject::StaticField const& left,
+           MopUpdateObject::StaticField const& right)
+        {
+            return left.index < right.index;
+        });
+
     // Project the legacy indices to their 18414 positions, then hand them to
-    // the create block. The projection preserves ascending order and its
-    // lowest output (PLAYER_FLAGS -> 162) sits above the core block's last
-    // field (70), which is what AppendSelfCreateBlock requires.
+    // the create block, which merges them with its own fields.
     std::vector<MopUpdateObject::StaticField> projectedFields;
     if (!selfFields.empty())
     {

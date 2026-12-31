@@ -74,6 +74,17 @@ namespace MopUpdateObject
     static constexpr uint16 SelfBuybackSourceStart = 1857;
     static constexpr uint16 SelfBuybackTargetStart = 1865;
     static constexpr uint16 SelfBuybackFieldCount = 24;
+
+    /// A run of the player's own statistics, which the client calculates the
+    /// numbers in spell tooltips and in the character window from.
+    struct SelfStatRange
+    {
+        uint16 first;       ///< first legacy index
+        uint16 last;        ///< last legacy index, inclusive
+        uint16 target;      ///< 18414 index of the first field
+    };
+    static constexpr uint32 SelfStatRangeCount = 14;
+    extern SelfStatRange const SelfStatRanges[SelfStatRangeCount];
     static constexpr uint16 ObserverVisibleItemSourceStart = 916;
     static constexpr uint16 ObserverVisibleItemTargetStart = 921;
     static constexpr uint16 ObserverVisibleItemFieldCount = 38;
