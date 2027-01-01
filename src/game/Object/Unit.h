@@ -7123,6 +7123,20 @@ bool Unit::CheckAllControlledUnits(Func const& func, uint32 controlledMask) cons
     return false;
 }
 
+/// The distance less the combat reach of both, or Placement::Unreachable() on different maps.
+inline float CombatDistanceBetween(Unit const& attacker, Unit const& target, bool forMeleeRange)
+{
+    return attacker.Where().ShareFrame(target.Where())
+        ? attacker.GetCombatDistance(&target, forMeleeRange)
+        : Geometry::Placement::Unreachable();
+}
+
+/// Same map, and close enough for a melee attack. The shared ScriptDev3 code uses this name.
+inline bool InMeleeReach(Unit const& attacker, Unit const& victim, float flat_mod = 0.0f)
+{
+    return attacker.Where().ShareFrame(victim.Where()) && attacker.CanReachWithMeleeAttack(&victim, flat_mod);
+}
+
 /** @} */
 
 #endif

@@ -3191,6 +3191,14 @@ void Creature::ResetRespawnCoord()
     }
 }
 
+Geometry::Placement Creature::Spawn() const
+{
+    Geometry::Placement placement(GetObjectBoundingRadius());
+    placement.EnterFrame(Geometry::Frame::World(GetMapId(), GetInstanceId()),
+                         Geometry::Vector3(m_respawnPos.x, m_respawnPos.y, m_respawnPos.z), m_respawnPos.o);
+    return placement;
+}
+
 /**
  * @brief Handles corpse state after all loot has been removed.
  */

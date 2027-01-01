@@ -37,6 +37,7 @@
 #include "GameTime.h"
 #include "Util.h"
 #include "terrain/ICollisionModel.hpp"
+#include "Geometry/Placement.h"
 
 #ifdef ENABLE_ELUNA
 #include "LuaValue.h"
@@ -732,6 +733,26 @@ class WorldObject : public Object
         }
         float GetOrientation() const { return m_position.o; }
 
+        /// Where the object is now, as the value that the shared ScriptDev3 code works with.
+        /// It is made for each call from the position, the map and the bounding radius, so it
+        /// does not follow the object: ask again after a move.
+        Geometry::Placement Where() const;
+
+        /// The writing half of Where(), by way of Relocate() and SetOrientation().
+        class Placer
+        {
+            public:
+                explicit Placer(WorldObject& object) : m_object(object) {}
+
+                void MoveTo(float x, float y, float z) { m_object.Relocate(x, y, z); }
+                void MoveTo(float x, float y, float z, float facing) { m_object.Relocate(x, y, z, facing); }
+                void Face(float facing) { m_object.SetOrientation(facing); }
+
+            private:
+                WorldObject& m_object;
+        };
+        Placer Place() { return Placer(*this); }
+
         /// Gives a 2d-point in distance distance2d in direction absAngle around the current position (point-to-point)
         void GetNearPoint2D(float& x, float& y, float distance2d, float absAngle) const;
         /** Gives a "free" spot for searcher in distance distance2d in direction absAngle on "good" height
@@ -936,5 +957,28 @@ class WorldObject : public Object
         bool m_isActiveObject;
         float m_visibilityDistanceOverride;
 };
+
+// The names by which the shared ScriptDev3 code asks about two objects or about the ground.
+// The other cores have them instead of the WorldObject methods, here they call those methods.
+
+/// Same map and phase, and not farther apart than dist.
+bool InReach(WorldObject const& a, WorldObject const& b, float dist, bool is3D = true);
+/// InReach, and b is inside of the arc in front of a.
+bool InFrontPhased(WorldObject const& a, WorldObject const& b, float dist, float arc);
+bool HasLineOfSight(WorldObject const& a, WorldObject const& b);
+bool HasLineOfSight(WorldObject const& a, Geometry::Vector3 const& point);
+
+/// A random point on the ground around centre, see WorldObject::GetRandomPoint.
+Geometry::Vector3 RandomGroundPointNear(WorldObject const& obj, Geometry::Vector3 const& centre,
+                                        float distance, float minDist = 0.0f, float const* ori = NULL);
+/// A free spot for searcher near anchor, see WorldObject::GetNearPoint.
+void FindFreeSpotNear(WorldObject const& anchor, WorldObject const* searcher, float& x, float& y, float& z,
+                      float searcher_bounding_radius, float distance2d, float absAngle);
+/// See WorldObject::GetClosePoint.
+void ClosePointNear(WorldObject const& anchor, float& x, float& y, float& z, float bounding_radius,
+                    float distance2d = 0.0f, float angle = 0.0f, WorldObject const* searcher = NULL);
+/// See WorldObject::GetContactPoint.
+void ContactPointNear(WorldObject const& anchor, WorldObject const* obj, float& x, float& y, float& z,
+                      float distance2d = CONTACT_DISTANCE);
 
 #endif
