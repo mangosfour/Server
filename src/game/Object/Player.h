@@ -2368,10 +2368,12 @@ enum ActionButtonType
 {
     ACTION_BUTTON_SPELL = 0x00,                                   ///< Spell button
     ACTION_BUTTON_C = 0x01,                                       ///< Click button
+    ACTION_BUTTON_UNKNOWN_10 = 0x10,                              ///< Known to the client, meaning not recovered
     ACTION_BUTTON_EQSET = 0x20,
     ACTION_BUTTON_EXPANDABLE = 0x30,
     ACTION_BUTTON_MACRO = 0x40,                                   ///< Macro button
     ACTION_BUTTON_CMACRO = ACTION_BUTTON_C | ACTION_BUTTON_MACRO, ///< Click macro button
+    ACTION_BUTTON_COMPANION = 0x50,                               ///< Companion button
     ACTION_BUTTON_ITEM = 0x80                                     ///< Item button
 };
 

@@ -1572,8 +1572,8 @@ namespace MopCompactPackets
     /// There are MORE families than this tree's enum knows. The client tests at
     /// least 0x00, 0x10, 0x30, 0x40, 0x50 and 0x80 (sub_8B5DF1, sub_8B5EAF,
     /// sub_8B5EE0, sub_8B5E4D, sub_8B5E7E, sub_8B5E1C). An earlier note here said
-    /// four, which undercounted. 0x10 and 0x50 have no entry in ActionButtonType
-    /// and no observed body carries them, so their meaning is unrecovered.
+    /// four, which undercounted. No observed body carries 0x10 or 0x50. 0x50 is a
+    /// companion; the meaning of 0x10 is unrecovered.
     inline void ReadSetActionButton(WorldPacket& in, uint8& button,
         uint32& action, uint8& type)
     {

@@ -1312,6 +1312,11 @@ void WorldSession::HandleSetActionButtonOpcode(WorldPacket& recv_data)
             case ACTION_BUTTON_EXPANDABLE:
                 DETAIL_LOG("MISC: Added Expandable action %u into button %u", action, button);
                 break;
+            case ACTION_BUTTON_COMPANION:
+            case ACTION_BUTTON_UNKNOWN_10:
+                // Nothing here uses them, but the player's button must survive.
+                DETAIL_LOG("MISC: Added action %u of type %u into button %u", action, type, button);
+                break;
             default:
                 sLog.outError("MISC: Unknown action button type %u for action %u into button %u", type, action, button);
                 return;
