@@ -2504,6 +2504,17 @@ void Aura::TriggerSpell()
         }
     }
 
+    // A creature that channels on itself to hit its enemy, as in 108958 (Feet of Fury)
+    if (triggeredSpellInfo && !triggerTargetObject && triggerTarget == triggerCaster &&
+        triggerCaster->GetTypeId() == TYPEID_UNIT && triggerCaster->getVictim())
+    {
+        SpellEffectEntry const* triggeredEffect = triggeredSpellInfo->GetSpellEffect(EFFECT_INDEX_0);
+        if (triggeredEffect && triggeredEffect->EffectImplicitTargetA == TARGET_CHAIN_DAMAGE)
+        {
+            triggerTarget = triggerCaster->getVictim();
+        }
+    }
+
     // All ok cast by default case
     if (triggeredSpellInfo)
     {
