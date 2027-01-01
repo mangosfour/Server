@@ -386,6 +386,14 @@ void WorldSession::HandleQuestgiverChooseRewardOpcode(WorldPacket& recv_data)
             else if (pObject->GetTypeId() == TYPEID_UNIT)
             {
                 Creature* pCreature = (Creature*)pObject;
+
+                // The reward may have started a scene that keeps the creature busy.
+                // It has no quests to offer until its script returns the flag.
+                if (!pCreature->HasFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_QUESTGIVER))
+                {
+                    return;
+                }
+
                 _player->PrepareGossipMenu(pCreature, pCreature->GetCreatureInfo()->GossipMenuId);
 
                 // Only for more quests: the client opens the one entry of a menu
