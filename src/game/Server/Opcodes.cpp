@@ -2156,14 +2156,11 @@ void InitializeOpcodes()
     // in that window -- spline building, spell checks -- reads a stale value.
     DefC(CMSG_MOVE_SET_CAN_FLY_ACK, "CMSG_MOVE_SET_CAN_FLY_ACK", STATUS_LOGGEDIN, PROCESS_THREADUNSAFE, &WorldSession::HandleMoveSetCanFlyAckOpcode);
 
-    // CMSG_SET_ACTION_BUTTON is HELD. Its body is proven -- the reader matches
-    // the client's writer sub_669CAE element for element and its fixtures stand
-    // -- but the handler's type allowlist is narrower than the client's. The
-    // client tests at least six high-nibble families and two of them, 0x10 and
-    // 0x50, have no entry in ActionButtonType, so a button of either kind would
-    // reach the default branch and be silently dropped. Losing a legitimate
-    // button is a misparse by another name. Promote once those two are
-    // identified and accepted.
+    // The client reports every change of its action bars here, and nothing else
+    // does: without it only the buttons of playercreateinfo_action survive a
+    // logout. There is no reply. The handler accepts all type families the
+    // client knows and hands them back unchanged at the next login.
+    DefC(CMSG_SET_ACTION_BUTTON, "CMSG_SET_ACTION_BUTTON", STATUS_LOGGEDIN, PROCESS_THREADUNSAFE, &WorldSession::HandleSetActionButtonOpcode);
 
     // CMSG_CONTACT_LIST (0x0BB4, 4,122 observed) is now REGISTERED. It was held
     // dormant because its reply was wrong, not because its request was.

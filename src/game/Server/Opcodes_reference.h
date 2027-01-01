@@ -175,9 +175,9 @@
  *   TOTAL SMSG rows                   925
  *
  * SUBSYSTEM CONFIDENCE: high=365, low=221, medium=182, none=157
- * STATUS TOTALS (excludes 3 shared MSG aliases): ACTIVE=678, DOC=418, DORMANT=421
+ * STATUS TOTALS (excludes 3 shared MSG aliases): ACTIVE=679, DOC=418, DORMANT=420
  *   SMSG: ACTIVE=369, DOC=270, DORMANT=285
- *   CMSG: ACTIVE=309, DOC=148, DORMANT=136
+ *   CMSG: ACTIVE=310, DOC=148, DORMANT=135
  */
 
 // CAVEATS -- read before trusting any single row:
@@ -1889,7 +1889,7 @@ typedef uint16_t uint16;
  *   CMSG_COMPLETE_CINEMATIC                        0x1F34  ACTIVE
  *   CMSG_UNKNOWN_0x1F88                            0x1F88  DOC
  *   CMSG_GMTICKET_GETTICKET                        0x1F89  ACTIVE
- *   CMSG_SET_ACTION_BUTTON                         0x1F8C  DORMANT
+ *   CMSG_SET_ACTION_BUTTON                         0x1F8C  ACTIVE
  *   CMSG_CALENDAR_UPDATE_EVENT                     0x1F8D  ACTIVE
  *   CMSG_CHANGEPLAYER_DIFFICULTY                   0x1F8E  DORMANT
  *   CMSG_CALENDAR_COMPLAIN                         0x1F8F  ACTIVE
