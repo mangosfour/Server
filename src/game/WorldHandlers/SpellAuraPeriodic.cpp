@@ -1187,8 +1187,17 @@ void Aura::HandleAuraModIncreaseEnergyPercent(bool apply, bool /*Real*/)
 void Aura::HandleAuraModIncreaseHealthPercent(bool apply, bool /*Real*/)
 {
     Unit* target = GetTarget();
+    uint32 oldHealth = target->GetHealth();
+    uint32 oldMaxHealth = target->GetMaxHealth();
 
     target->HandleStatModifier(UNIT_MOD_HEALTH, TOTAL_PCT, float(m_modifier.m_amount), apply);
+
+    // The target keeps its percentage of health
+    if (oldHealth > 0 && oldMaxHealth > 0)
+    {
+        uint32 newHealth = uint32(ceil(double(target->GetMaxHealth()) * oldHealth / oldMaxHealth));
+        target->SetHealth(std::max<uint32>(newHealth, 1));
+    }
 
     // spell special cases when current health set to max value at apply
     switch (GetId())
