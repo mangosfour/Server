@@ -911,6 +911,12 @@ class Creature : public Unit
         void GetRespawnCoord(float& x, float& y, float& z, float* ori = NULL, float* dist = NULL) const;
         void ResetRespawnCoord();
 
+        // The same two places as the shared ScriptDev3 code asks for them
+        Geometry::Vector3 CombatAnchor() const { return Geometry::Vector3(m_combatStartX, m_combatStartY, m_combatStartZ); }
+        void SetCombatAnchor(Geometry::Vector3 const& at) { SetCombatStartPosition(at.x, at.y, at.z); }
+        Geometry::Placement Spawn() const;
+        void SetSpawn(Geometry::Vector3 const& at, float facing) { SetRespawnCoord(at.x, at.y, at.z, facing); }
+
         void SetDeadByDefault(bool death_state) { m_IsDeadByDefault = death_state; }
 
         void SetFactionTemporary(uint32 factionId, uint32 tempFactionFlags = TEMPFACTION_ALL);

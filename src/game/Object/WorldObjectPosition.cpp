@@ -959,3 +959,57 @@ bool WorldObject::IsPositionValid() const
 {
     return MaNGOS::IsValidMapCoord(m_position.x, m_position.y, m_position.z, m_position.o);
 }
+
+Geometry::Placement WorldObject::Where() const
+{
+    Geometry::Placement placement(GetObjectBoundingRadius());
+    placement.EnterFrame(Geometry::Frame::World(m_mapId, m_InstanceId),
+                         Geometry::Vector3(m_position.x, m_position.y, m_position.z), m_position.o);
+    return placement;
+}
+
+bool InReach(WorldObject const& a, WorldObject const& b, float dist, bool is3D)
+{
+    return a.IsWithinDistInMap(&b, dist, is3D);
+}
+
+bool InFrontPhased(WorldObject const& a, WorldObject const& b, float dist, float arc)
+{
+    return a.IsInFrontInMap(&b, dist, arc);
+}
+
+bool HasLineOfSight(WorldObject const& a, WorldObject const& b)
+{
+    return a.IsWithinLOSInMap(&b);
+}
+
+bool HasLineOfSight(WorldObject const& a, Geometry::Vector3 const& point)
+{
+    return a.IsWithinLOS(point.x, point.y, point.z);
+}
+
+Geometry::Vector3 RandomGroundPointNear(WorldObject const& obj, Geometry::Vector3 const& centre,
+                                        float distance, float minDist, float const* ori)
+{
+    Geometry::Vector3 point;
+    obj.GetRandomPoint(centre.x, centre.y, centre.z, distance, point.x, point.y, point.z, minDist, ori);
+    return point;
+}
+
+void FindFreeSpotNear(WorldObject const& anchor, WorldObject const* searcher, float& x, float& y, float& z,
+                      float searcher_bounding_radius, float distance2d, float absAngle)
+{
+    anchor.GetNearPoint(searcher, x, y, z, searcher_bounding_radius, distance2d, absAngle);
+}
+
+void ClosePointNear(WorldObject const& anchor, float& x, float& y, float& z, float bounding_radius,
+                    float distance2d, float angle, WorldObject const* searcher)
+{
+    anchor.GetClosePoint(x, y, z, bounding_radius, distance2d, angle, searcher);
+}
+
+void ContactPointNear(WorldObject const& anchor, WorldObject const* obj, float& x, float& y, float& z,
+                      float distance2d)
+{
+    anchor.GetContactPoint(obj, x, y, z, distance2d);
+}
